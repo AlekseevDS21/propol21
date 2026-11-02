@@ -145,23 +145,47 @@ export default function ContactsSection({ settings, onOpenMeasurement }: Contact
             </button>
           </div>
 
-          {/* Right Column: Embedded Yandex Map */}
+          {/* Right Column: Embedded Real Yandex Map Widget */}
           <div className="lg:col-span-7">
-            <div className="rounded-3xl overflow-hidden border border-[#141413]/10 shadow-lg bg-[#FAF8F5] relative h-[460px]">
-              <iframe
-                title="Схема проезда в салон ПроПол21 на Складском проезде"
-                src="https://yandex.ru/map-widget/v1/?ll=47.288647%2C56.118944&z=16&pt=47.288647,56.118944,pm2rdm"
-                width="100%"
-                height="100%"
-                frameBorder="0"
-                allowFullScreen={true}
-                className="w-full h-full"
-              />
+            <div className="rounded-3xl overflow-hidden border border-[#141413]/10 shadow-lg bg-[#FAF8F5] relative h-[480px] sm:h-[520px]">
+              <div style={{ position: "relative", overflow: "hidden", width: "100%", height: "100%" }}>
+                <a
+                  href="https://yandex.ru/maps/org/propol21/175461234971/?utm_medium=mapframe&utm_source=maps"
+                  style={{ color: "#eee", fontSize: "12px", position: "absolute", top: "0px", zIndex: 1 }}
+                >
+                  ПроПол21
+                </a>
+                <a
+                  href="https://yandex.ru/maps/45/cheboksary/category/flooring/184107717/?utm_medium=mapframe&utm_source=maps"
+                  style={{ color: "#eee", fontSize: "12px", position: "absolute", top: "14px", zIndex: 1 }}
+                >
+                  Напольные покрытия в Чебоксарах
+                </a>
+                <a
+                  href="https://yandex.ru/maps/45/cheboksary/category/linoleum/184107707/?utm_medium=mapframe&utm_source=maps"
+                  style={{ color: "#eee", fontSize: "12px", position: "absolute", top: "28px", zIndex: 1 }}
+                >
+                  Линолеум в Чебоксарах
+                </a>
+                <iframe
+                  title="Салон напольных покрытий ПроПол21 на Яндекс Картах"
+                  src="https://yandex.ru/map-widget/v1/org/propol21/175461234971/?ll=47.294366%2C56.134442&z=15"
+                  width="100%"
+                  height="100%"
+                  frameBorder="1"
+                  allowFullScreen={true}
+                  style={{ position: "relative", width: "100%", height: "100%", border: "none" }}
+                />
+              </div>
 
-              <div className="absolute top-4 left-4 p-3 rounded-xl bg-white/95 backdrop-blur-md border border-[#141413]/10 shadow-md max-w-xs text-xs">
-                <div className="font-bold text-[#141413]">ТСК «Чувашгосснаб»</div>
-                <div className="text-[11px] text-[#6A675F] mt-0.5">
-                  Складской проезд, 6к36 • Бесплатная парковка перед салоном
+              {/* Floating Location Card */}
+              <div className="absolute bottom-4 left-4 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-[#141413]/10 shadow-lg max-w-xs text-xs pointer-events-auto">
+                <div className="font-bold text-[#141413] flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#1E5E45]" />
+                  ТСК «Чувашгосснаб», салон «ПроПол21»
+                </div>
+                <div className="text-[11px] text-[#6A675F] mt-1">
+                  Складской проезд, 6к36, 2 этаж • Бесплатная парковка прямо перед входом
                 </div>
               </div>
             </div>

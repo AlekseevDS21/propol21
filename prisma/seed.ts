@@ -777,61 +777,114 @@ async function main() {
     });
   }
 
-  // 7. Gallery Items (Completed works in Cheboksary)
+  // 7. Gallery Items (Completed works in Cheboksary - Real Photos)
   const gallery = [
     {
-      title: "Укладка английской ёлочки Quick-Step в новостройке",
-      location: "Чебоксары, мкр. «Университет», ул. Мичмана Павлова",
-      materialUsed: "Ламинат Quick-Step Muse Английская Ёлка + подложка «Тихий дом»",
+      title: "Монтаж ламината Quick-Step в ЖК «Авеню»",
+      location: "Чебоксары, ЖК «Авеню», ул. Пролетарская",
+      materialUsed: "Ламинат Quick-Step 33 класс + фирменная подложка «Тихий дом»",
       categorySlug: "laminat",
-      areaSqm: 74.5,
-      imageUrl:
-        "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
+      areaSqm: 68.0,
+      imageUrl: "/images/gallery/work_avenyu.jpg",
       description:
-        "Выполнена бесплатная укладка по акции (заказ более 50 м²). Выравнивание основания, настил фирменной подложки и монтаж сложного узора «английская ёлка» без порогов.",
+        "Бесплатная укладка по акции (объём от 50 м²). Выравнивание основания, настил акустической подложки «Тихий дом» и беспороговая укладка единым контуром.",
     },
     {
-      title: "Водостойкий кварц-винил SPC Alta Step единым контуром",
+      title: "Водостойкий кварц-винил SPC Alta Step в интерьере",
       location: "Чебоксары, мкр. «Радужный», ул. Радужная",
-      materialUsed: "Кварц-винил SPC Alta Step Perfetto Дуб Скандинавский",
+      materialUsed: "Кварц-винил SPC Alta Step Perfetto с замком Click",
       categorySlug: "quartz-vinyl",
-      areaSqm: 62.0,
-      imageUrl:
-        "https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=1200&q=80",
+      areaSqm: 54.0,
+      imageUrl: "/images/gallery/work_spc_interior.jpg",
       description:
-        "Укладка единым полотном по всей квартире 62 м² включая кухню и прихожую. Мастера выполнили замер, доставили материал и уложили за 1 день.",
+        "Укладка единым полотном по всей квартире 54 м² включая кухню и коридор. 100% защита от влаги, теплого пола и царапин.",
     },
     {
-      title: "Премиальный ламинат Quick-Step Impressive в загородном доме",
+      title: "Влагостойкий ламинат в гостиной загородного дома",
       location: "пос. Чандрово, Чебоксарский район",
-      materialUsed: "Ламинат Quick-Step Impressive 33 класс 8 мм",
+      materialUsed: "Ламинат Quick-Step Impressive Дуб Натуральный 33 класс",
       categorySlug: "laminat",
       areaSqm: 115.0,
-      imageUrl:
-        "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80",
+      imageUrl: "/images/gallery/work_laminate_living.jpg",
       description:
         "Большой объем 115 м². Клиент получил профессиональную укладку в подарок, сэкономив свыше 34 500 рублей на монтаже.",
     },
     {
-      title: "Полукоммерческий линолеум Tarkett с быстрой доставкой",
+      title: "Точный раскрой и настил полукоммерческого линолеума",
       location: "Новочебоксарск, ул. Винокурова",
-      materialUsed: "Линолеум Tarkett Idylle Nova 3.5 м",
+      materialUsed: "Линолеум Tarkett Idylle Nova (ширина рулона 3.5 м)",
       categorySlug: "linoleum",
-      areaSqm: 48.0,
-      imageUrl:
-        "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=80",
+      areaSqm: 42.0,
+      imageUrl: "/images/gallery/work_linoleum.jpg",
       description:
-        "Точный раскрой рулонов по чертежу заказчика. Доставка в Новочебоксарск по фиксированному тарифу 500 ₽.",
+        "Раскрой по геометрии помещений заказчика прямо на складе в ТСК «Чувашгосснаб». Доставка в Новочебоксарск по фиксированному тарифу 500 ₽.",
+    },
+    {
+      title: "Монтаж напольных плинтусов и дверных примыканий",
+      location: "Чебоксары, Новый Город, Чебоксарский проспект",
+      materialUsed: "Плинтус МДФ в цвет пола + порожки со скрытым крепежом",
+      categorySlug: "accessories",
+      areaSqm: 72.0,
+      imageUrl: "/images/gallery/work_plinth_doors.jpg",
+      description:
+        "Аккуратные запилы под 45 градусов, скрытый кабель-канал и плотное прилегание к стенам без щелей.",
+    },
+    {
+      title: "Коммерческое покрытие повышенной проходимости",
+      location: "Чебоксары, Складской проезд, бизнес-центр",
+      materialUsed: "Ламинат Hercules 34 класс повышенной износостойкости",
+      categorySlug: "laminat",
+      areaSqm: 88.0,
+      imageUrl: "/images/gallery/work_commercial.jpg",
+      description:
+        "Высокая нагрузка, ежедневная влажная уборка. Укладка с двойным компенсационным швом.",
+    },
+    {
+      title: "Экспозиция ламината и винила в шоу-руме «ПроПол21»",
+      location: "Чебоксары, Складской пр-д, 6к36 (ТСК «Чувашгосснаб»)",
+      materialUsed: "Выставочные стенды Quick-Step, Clix Floor, Alta Step",
+      categorySlug: "laminat",
+      areaSqm: 120.0,
+      imageUrl: "/images/gallery/yandex_work_1.jpg",
+      description:
+        "Более 500 реальных образцов при дневном и профессиональном теплом освещении. Вы можете взять плашки домой для примерки.",
+    },
+    {
+      title: "Складской запас европейских напольных покрытий",
+      location: "Чебоксары, ТСК «Чувашгосснаб», склад «ПроПол21»",
+      materialUsed: "Прямые поставки с заводов Unilin, Krono Original, Tarkett",
+      categorySlug: "quartz-vinyl",
+      areaSqm: 250.0,
+      imageUrl: "/images/gallery/yandex_work_2.jpg",
+      description:
+        "Постоянное наличие популярных декоров на складе в Чебоксарах — отгрузка и доставка в день заказа без ожидания недель из Москвы.",
+    },
+    {
+      title: "Профессиональная укладка замкового кварц-винила",
+      location: "Чебоксары, мкр. «Университет», ул. Лукина",
+      materialUsed: "Кварц-винил SPC с интегрированной акустической подложкой",
+      categorySlug: "quartz-vinyl",
+      areaSqm: 65.0,
+      imageUrl: "/images/gallery/yandex_work_4.jpg",
+      description:
+        "Собственная бригада сертифицированных монтажников. Укладка 65 м² за 1 рабочий день без шума и строительной пыли.",
+    },
+    {
+      title: "Финальный результат настила полов в коттедже",
+      location: "пос. Сюктерка, Чебоксарский район",
+      materialUsed: "Ламинат Quick-Step с 4-сторонней фаской под массив дуба",
+      categorySlug: "laminat",
+      areaSqm: 140.0,
+      imageUrl: "/images/gallery/yandex_work_6.jpg",
+      description:
+        "Укладка по всей площади дома 140 м² по акции «Укладка в подарок». Безупречная геометрия стыков и заводская гарантия 25 лет.",
     },
   ];
 
+  // Clear previous gallery items and insert real ones
+  await prisma.galleryItem.deleteMany({});
   for (const g of gallery) {
-    const existing = await prisma.galleryItem.findFirst({
-      where: { title: g.title },
-    });
-    if (!existing) {
-      await prisma.galleryItem.create({ data: g });
-    }
+    await prisma.galleryItem.create({ data: g });
   }
 
   // 8. Real Customer Reviews

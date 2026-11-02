@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { MapPin, Layers, Gift, Eye, X } from "lucide-react";
+import { MapPin, Layers, Gift, Eye, X, CheckCircle2 } from "lucide-react";
 
 interface CompletedGalleryProps {
   galleryItems: any[];
@@ -9,6 +9,20 @@ interface CompletedGalleryProps {
 
 export default function CompletedGallery({ galleryItems }: CompletedGalleryProps) {
   const [activeItem, setActiveItem] = useState<any | null>(null);
+  const [selectedFilter, setSelectedFilter] = useState<string>("ALL");
+
+  const categories = [
+    { id: "ALL", label: "Все работы" },
+    { id: "laminat", label: "Ламинат" },
+    { id: "quartz-vinyl", label: "Кварц-винил SPC" },
+    { id: "linoleum", label: "Линолеум" },
+    { id: "accessories", label: "Комплектующие & Шоу-рум" },
+  ];
+
+  const filteredItems = galleryItems.filter((item) => {
+    if (selectedFilter === "ALL") return true;
+    return item.categorySlug === selectedFilter;
+  });
 
   return (
     <section className="py-12 lg:py-16 bg-[#FAF8F5]" id="gallery">
@@ -31,9 +45,26 @@ export default function CompletedGallery({ galleryItems }: CompletedGalleryProps
           </p>
         </div>
 
+        {/* Category Filter Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 no-scrollbar">
+          {categories.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setSelectedFilter(c.id)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                selectedFilter === c.id
+                  ? "bg-[#141413] text-white shadow-xs"
+                  : "bg-white text-[#6A675F] hover:text-[#141413] border border-[#141413]/8"
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
         {/* Gallery Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {galleryItems.map((item) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {filteredItems.map((item) => (
             <div
               key={item.id}
               onClick={() => setActiveItem(item)}
@@ -78,23 +109,23 @@ export default function CompletedGallery({ galleryItems }: CompletedGalleryProps
 
       {/* Lightbox Modal */}
       {activeItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="relative w-full max-w-2xl bg-white rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
             <div className="relative aspect-[16/10] bg-black">
               <img
                 src={activeItem.imageUrl}
                 alt={activeItem.title}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain bg-black"
               />
               <button
                 onClick={() => setActiveItem(null)}
-                className="absolute top-3 right-3 p-2 rounded-full bg-black/50 text-white hover:bg-black/80 transition-colors"
+                className="absolute top-3 right-3 p-2 rounded-full bg-black/60 text-white hover:bg-black/90 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-3">
+            <div className="p-5 sm:p-6 space-y-3 overflow-y-auto">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#C86D51] flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5" />

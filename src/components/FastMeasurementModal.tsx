@@ -21,7 +21,7 @@ export default function FastMeasurementModal({
   const [preferredDate, setPreferredDate] = useState("");
   const [materialInterest, setMaterialInterest] = useState("Ламинат");
   const [contactMethod, setContactMethod] = useState("CALL");
-  const [consentGiven, setConsentGiven] = useState(true);
+  const [consentGiven, setConsentGiven] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDone, setIsDone] = useState(false);
 

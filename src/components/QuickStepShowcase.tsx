@@ -64,26 +64,29 @@ export default function QuickStepShowcase() {
             <div className="lg:col-span-4">
               <div
                 onClick={() => setCertModalOpen(true)}
-                className="group relative p-4 rounded-2xl bg-white border border-[#141413]/10 shadow-lg cursor-pointer transform hover:-translate-y-1 transition-all"
+                className="group relative p-3 rounded-2xl bg-white border border-[#141413]/10 shadow-lg cursor-pointer transform hover:-translate-y-1 transition-all"
               >
-                <div className="aspect-[3/4] rounded-xl bg-[#FAF8F5] border border-dashed border-[#141413]/15 flex flex-col items-center justify-center p-6 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-[#1E5E45]/10 text-[#1E5E45] flex items-center justify-center">
-                    <Award className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <div className="font-black text-sm text-[#141413]">
-                      СЕРТИФИКАТ ПАРТНЁРА
+                <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#141413]/10">
+                  <img
+                    src="/images/certificates/qs_certificate_2025.jpg"
+                    alt="Официальный сертификат партнёра Quick-Step Россия — салон ПроПол21"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4 text-white">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-[#EFE9DD] bg-[#1E5E45]/80 backdrop-blur-xs px-2 py-0.5 rounded w-fit mb-1.5 flex items-center gap-1">
+                      <Award className="w-3 h-3" />
+                      Официальный документ
+                    </span>
+                    <div className="font-black text-sm text-white">
+                      СЕРТИФИКАТ ПАРТНЁРА 2025–2026
                     </div>
-                    <div className="text-[11px] text-[#6A675F] mt-0.5">
-                      ООО «Юнилин Дистрибьюшн» (Quick-Step Russia)
+                    <div className="text-[11px] text-white/80 mt-0.5">
+                      ООО «Юнилин Дистрибьюшн» (Quick-Step)
                     </div>
+                    <span className="text-xs font-bold text-[#E6937A] mt-2 flex items-center gap-1 group-hover:underline">
+                      Открыть сертификат в полный размер →
+                    </span>
                   </div>
-                  <div className="text-[10px] text-[#1E5E45] font-bold px-2 py-0.5 rounded bg-[#EBF5F0]">
-                    Действителен до 31.12.2026
-                  </div>
-                  <span className="text-xs font-bold text-[#C86D51] group-hover:underline">
-                    Нажмите для просмотра →
-                  </span>
                 </div>
               </div>
             </div>
@@ -176,8 +179,8 @@ export default function QuickStepShowcase() {
 
       {/* Certificate Lightbox Modal */}
       {certModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-[#141413]/8">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-[#1E5E45]" />
@@ -187,42 +190,46 @@ export default function QuickStepShowcase() {
               </div>
               <button
                 onClick={() => setCertModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-black/5 text-[#6A675F]"
+                className="p-1.5 rounded-xl hover:bg-black/5 text-[#6A675F] transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-8 rounded-2xl bg-[#FAF8F5] border border-[#141413]/10 text-center space-y-4">
-              <Award className="w-16 h-16 mx-auto text-[#1E5E45]" />
-              <div className="space-y-1">
-                <div className="font-black text-base text-[#141413]">
-                  САЛОН «ПроПол21» (ИП Носов А. В.)
-                </div>
-                <div className="text-xs text-[#6A675F]">
-                  Официальный торговый представитель продукции брендов Quick-Step и Clix Floor на территории Чувашской Республики
-                </div>
+            <div className="flex-1 overflow-y-auto space-y-3">
+              <div className="relative rounded-2xl overflow-hidden bg-[#FAF8F5] border border-[#141413]/10 shadow-inner flex items-center justify-center">
+                <img
+                  src="/images/certificates/qs_certificate_2025.jpg"
+                  alt="Оригинал сертификата официального партнёра Quick-Step ИП Носов А.В. Салон ПроПол21"
+                  className="w-full h-auto max-h-[60vh] object-contain"
+                />
               </div>
 
-              <div className="text-[11px] text-[#1E5E45] font-semibold bg-[#EBF5F0] py-2 px-3 rounded-xl border border-[#1E5E45]/20">
-                Статус авторизованного партнёра подтверждён на 2026 год
+              <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#141413]/8 text-xs text-[#6A675F] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <strong className="text-[#141413]">ИП Носов А. В. / Салон «ПроПол21»</strong>
+                  <div>Официальный продавец Quick-Step и Clix Floor (ООО «Юнилин Дистрибьюшн»)</div>
+                </div>
+                <span className="text-[11px] text-[#1E5E45] font-bold px-2.5 py-1 rounded-md bg-[#EBF5F0] shrink-0">
+                  Действителен на 2025–2026 гг.
+                </span>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#141413]/8">
               <button
                 onClick={() => setCertModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-[#141413] hover:bg-black/5"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-[#141413] hover:bg-black/5 transition-colors"
               >
                 Закрыть
               </button>
               <a
-                href="/docs/quickstep-official-partner-certificate.pdf"
-                download
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#1E5E45] text-white flex items-center gap-1.5"
+                href="/images/certificates/qs_certificate_2025.jpg"
+                download="quickstep-partner-certificate-propol21.jpg"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#1E5E45] hover:bg-[#164834] text-white flex items-center gap-1.5 shadow-xs transition-colors"
               >
                 <Download className="w-4 h-4" />
-                <span>Скачать PDF</span>
+                <span>Скачать оригинал</span>
               </a>
             </div>
           </div>
