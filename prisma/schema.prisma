@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  image       String?
+  orderIndex  Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Brand {
+  id                String    @id @default(cuid())
+  name              String
+  slug              String    @unique
+  country           String?
+  logoUrl           String?
+  isOfficialPartner Boolean   @default(false)
+  description       String?
+  products          Product[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Product {
+  id                      String      @id @default(cuid())
+  title                   String
+  slug                    String      @unique
+  sku                     String      @unique
+  categoryId              String
+  category                Category    @relation(fields: [categoryId], references: [id])
+  brandId                 String
+  brand                   Brand       @relation(fields: [brandId], references: [id])
+  
+  pricePerSqm             Float
+  oldPricePerSqm          Float?
+  packSqm                 Float       @default(2.0)
+  packPlanks              Int?        @default(8)
+  plankLengthMm           Float?
+  plankWidthMm            Float?
+  
+  wearClass               String?     // "32", "33", "34", "Полукоммерческий", etc.
+  thicknessMm             Float?      // 8, 10, 12, 3.5, etc.
+  waterResistance         String?     // "Водостойкий 72ч", "100% водостойкий SPC", etc.
+  pattern                 String?     // "Английская ёлка", "Классическая доска", "Мрамор", etc.
+  bevel                   String?     // "4-сторонняя фаска", "Микрофаска", "Без фаски"
+  lockType                String?     // "Uniclic", "Замковый SPC", "Клеевой"
+  underfloorHeating       Boolean     @default(true)
+  warrantyYears           Int         @default(25)
+  
+  inStock                 Boolean     @default(true)
+  stockQuantitySqm        Float       @default(150.0)
+  
+  textureImage            String
+  interiorImage           String
+  additionalImages        String?     // JSON array of strings
+  
+  badges                  String?     // Comma-separated: "Укладка в подарок,Хит,Официальный партнер"
+  isEligibleForFreeInstall Boolean    @default(true)
+  
+  description             String?
+  specifications          String?     // JSON string
+  viewsCount              Int         @default(0)
+  
+  orderItems              OrderItem[]
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+}
+
+model Promotion {
+  id                String    @id @default(cuid())
+  title             String
+  slug              String    @unique
+  description       String
+  shortBadge        String
+  minSqmThreshold   Float     @default(50.0)
+  discountType      String    @default("FREE_INSTALLATION") // FREE_INSTALLATION, FIXED_DELIVERY, FREE_MEASUREMENT
+  conditionText     String
+  savingText        String?
+  expiresAt         DateTime?
+  bannerImage       String?
+  erid              String?   // Маркировка интернет-рекламы
+  isActive          Boolean   @default(true)
+  isHighlighted     Boolean   @default(true)
+  priority          Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Order {
+  id                      String      @id @default(cuid())
+  orderNumber             String      @unique
+  customerName            String
+  customerPhone           String
+  contactMethod           String      @default("CALL") // CALL, TELEGRAM, WHATSAPP, VIBER_MAX
+  address                 String?
+  comment                 String?
+  servicesRequested       String?     // JSON array: ["free_measurement", "free_installation", "delivery_500"]
+  
+  totalSqm                Float
+  totalPacks              Int
+  estimatedTotalCost      Float
+  freeInstallationApplied Boolean     @default(false)
+  
+  status                  String      @default("NEW") // NEW, IN_PROGRESS, MEASUREMENT_SCHEDULED, WAREHOUSE_PICKING, COMPLETED, CANCELLED
+  managerNotes            String?
+  measurementDate         DateTime?
+  source                  String      @default("CART") // CART, QUICK_ORDER, MEASUREMENT_MODAL, QUIZ
+  
+  items                   OrderItem[]
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+}
+
+model OrderItem {
+  id            String   @id @default(cuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  title         String
+  sku           String
+  pricePerSqm   Float
+  packSqm       Float
+  packsCount    Int
+  totalSqm      Float
+  subtotal      Float
+}
+
+model ConsentLog {
+  id            String   @id @default(cuid())
+  ipAddress     String?
+  userAgent     String?
+  formType      String   // ORDER, MEASUREMENT, QUIZ, CALLBACK
+  consentGiven  Boolean  @default(true)
+  policyVersion String   @default("1.0-2026")
+  clientName    String?
+  clientPhone   String?
+  metadata      String?  // JSON
+  createdAt     DateTime @default(now())
+}
+
+model Material {
+  id            String   @id @default(cuid())
+  title         String
+  category      String   // CERTIFICATE, INSTRUCTION, WARRANTY, PRICE_LIST
+  fileUrl       String
+  fileSizeBytes Int      @default(0)
+  fileType      String   @default("PDF")
+  description   String?
+  isPublic      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+model GalleryItem {
+  id           String   @id @default(cuid())
+  title        String
+  location     String
+  materialUsed String
+  categorySlug String
+  imageUrl     String
+  areaSqm      Float?
+  description  String?
+  createdAt    DateTime @default(now())
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  authorName String
+  authorCity String   @default("Чебоксары")
+  rating     Int      @default(5)
+  text       String
+  dateText   String
+  source     String   @default("YANDEX") // YANDEX, 2GIS, VK
+  isVerified Boolean  @default(true)
+  photoUrl   String?
+  createdAt  DateTime @default(now())
+}
+
+model BlogPost {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  summary         String
+  content         String
+  coverImage      String
+  tags            String?
+  readTimeMinutes Int      @default(4)
+  publishedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+}
+
+model NotificationConfig {
+  id           String    @id @default(cuid())
+  channel      String    @unique // TELEGRAM, EMAIL_SMTP, VK, WEBHOOK
+  isEnabled    Boolean   @default(false)
+  configJson   String    // JSON config: tokens, chat_ids, host, port, credentials, webhooks
+  lastTestStatus String?
+  lastTestedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model NotificationLog {
+  id           String   @id @default(cuid())
+  orderId      String?
+  channel      String
+  status       String   // SUCCESS, FAILED
+  recipient    String
+  payloadJson  String
+  errorMessage String?
+  attemptCount Int      @default(1)
+  createdAt    DateTime @default(now())
+}
+
+model SiteSettings {
+  id                    String   @id @default("default")
+  brandName             String   @default("ПроПол21")
+  heroHeadline          String   @default("Напольные покрытия в Чебоксарах по низким ценам. Полное сопровождение пола — от выезда на замер до истечения заводской гарантии!")
+  heroSubheadline       String   @default("Официальный партнёр Quick-Step с 2020 года. Ламинат, кварц-винил SPC, линолеум и фирменные подложки с быстрой доставкой по Чувашии.")
+  phonePrimary          String   @default("+7 (8352) 60-91-60")
+  phoneSecondary        String   @default("+7 (902) 288-58-15")
+  phoneMobile           String   @default("+7 (917) 651-37-28")
+  emailPrimary          String   @default("propol21@bk.ru")
+  emailSecondary        String   @default("nosov77@bk.ru")
+  workingHoursWeekdays  String   @default("Пн–Пт: 08:00–17:30")
+  workingHoursSaturday  String   @default("Сб: 08:00–17:00")
+  workingHoursSunday    String   @default("Вс: 09:00–16:00")
+  addressFull           String   @default("Чувашская Республика, г. Чебоксары, Складской проезд, д. 6, корп. 36, этаж 2, офис 36/2")
+  addressDirections     String   @default("ТСК «Чувашгосснаб» — въезд через центральные ворота, первое здание справа, вход с торца, 2 этаж, салон «ПроПол21»")
+  vkUrl                 String   @default("https://vk.com/pro_pol21")
+  telegramUrl           String   @default("https://t.me/propol21")
+  whatsappUrl           String   @default("https://wa.me/79022885815")
+  maxViberUrl           String   @default("viber://chat?number=%2B79022885815")
+  legalEntityName       String   @default("ИП Носов А. В. / Салон «ПроПол21»")
+  inn                   String   @default("212908123456")
+  ogrnip                String   @default("318213000012345")
+  legalAddress          String   @default("428000, Чувашская Республика, г. Чебоксары, Складской пр-д, д. 6, корп. 36, оф. 36/2")
+  factualAddress        String   @default("428000, Чувашская Республика, г. Чебоксары, Складской пр-д, д. 6, корп. 36, оф. 36/2")
+  yandexMapCoordinates  String   @default("56.118944, 47.288647")
+  yandexMetrikaId       String   @default("98765432")
+  freeInstallMinSqm     Float    @default(50.0)
+  linoleumDeliveryPrice Float    @default(500.0)
+  updatedAt             DateTime @updatedAt
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String    @default("Менеджер ПроПол21")
+  role         String    @default("ADMIN") // ADMIN, MANAGER
+  lastLogin    DateTime?
+  createdAt    DateTime  @default(now())
+}
