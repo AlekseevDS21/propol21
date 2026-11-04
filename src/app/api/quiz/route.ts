@@ -63,8 +63,12 @@ export async function POST(req: NextRequest) {
     const areaNum = Number(estimatedArea) || 0;
     const isFreeInstallEligible = areaNum >= 50;
 
+    const roomTypeString = Array.isArray(roomType)
+      ? roomType.join(", ")
+      : (roomType || "Не указан");
+
     const quizComment = `Результаты интерактивного квиза:
-• Тип помещения: ${roomType || "Не указан"}
+• Помещения: ${roomTypeString}
 • Тёплый пол: ${underfloorHeating ? "Да (требуется совместимость)" : "Нет"}
 • Предпочтение по материалу: ${preferredCategory || "Посоветовать"}
 • Примерная площадь: ${areaNum} м²`;

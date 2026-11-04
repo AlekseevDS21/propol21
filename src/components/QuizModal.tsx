@@ -24,16 +24,24 @@ interface QuizModalProps {
 export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
   const { success, error } = useToast();
   const [step, setStep] = useState(1);
-  const [roomType, setRoomType] = useState("Гостиная / Спальня");
+  const [selectedRooms, setSelectedRooms] = useState<string[]>(["Гостиная / Спальня"]);
   const [underfloorHeating, setUnderfloorHeating] = useState(false);
   const [preferredCategory, setPreferredCategory] = useState("Водостойкий ламинат");
   const [estimatedArea, setEstimatedArea] = useState(55);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [contactMethod, setContactMethod] = useState("TELEGRAM");
-  const [consentGiven, setConsentGiven] = useState(true);
+  const [consentGiven, setConsentGiven] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDone, setIsDone] = useState(false);
+
+  const toggleRoom = (title: string) => {
+    setSelectedRooms((prev) =>
+      prev.includes(title)
+        ? prev.filter((r) => r !== title)
+        : [...prev, title]
+    );
+  };
 
   if (!isOpen) return null;
 
@@ -73,7 +81,7 @@ export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          roomType,
+          roomType: selectedRooms.join(", "),
           underfloorHeating,
           preferredCategory,
           estimatedArea: Number(estimatedArea),
@@ -99,13 +107,13 @@ export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
+        initial={{ opacity: 0, scale: 0.95, y: 30 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        transition={{ type: "spring", duration: 0.35, bounce: 0.2 }}
-        className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-[#141413]/10 overflow-hidden flex flex-col max-h-[90vh]"
+        exit={{ opacity: 0, scale: 0.95, y: 30 }}
+        transition={{ type: "spring", stiffness: 350, damping: 30 }}
+        className="relative w-full max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#141413]/10 overflow-hidden flex flex-col max-h-[92vh] pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         {/* Header */}
         <div className="p-5 sm:p-6 bg-[#FAF8F5] border-b border-[#141413]/8 flex items-center justify-between">
@@ -142,7 +150,7 @@ export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
                 Отлично, {customerName}! Заявка принята.
               </h3>
               <p className="text-sm text-[#6A675F] max-w-md mx-auto">
-                Менеджер салона «ПроПол21» уже готовит смету и образцы для вашего помещения ({roomType}, {estimatedArea} м²). Мы свяжемся с вами по {contactMethod === "TELEGRAM" ? "Telegram" : contactMethod === "WHATSAPP" ? "WhatsApp" : "телефону"}.
+                Менеджер салона «ПроПол21» уже готовит смету и образцы для выбранных помещений ({selectedRooms.join(", ")}, {estimatedArea} м²). Мы свяжемся с вами по {contactMethod === "TELEGRAM" ? "Telegram" : contactMethod === "WHATSAPP" ? "WhatsApp" : "телефону"}.
               </p>
               {Number(estimatedArea) >= 50 && (
                 <div className="p-4 rounded-2xl bg-[#EBF5F0] border border-[#1E5E45]/20 text-xs font-bold text-[#1E5E45] inline-flex items-center gap-2">
@@ -161,12 +169,18 @@ export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
             </div>
           ) : (
             <div>
-              {/* Step 1: Room Type */}
+              {/* Step 1: Multi-Room Selection */}
               {step === 1 && (
-                <div className="space-y-4">
-                  <h3 className="text-base font-bold text-[#141413]">
-                    1. Для какого помещения вы выбираете напольное покрытие?
-                  </h3>
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#141413]">
+                      1. Для какого помещения вы выбираете напольное покрытие?
+                    </h3>
+                    <p className="text-xs text-[#6A675F] mt-0.5">
+                      Можно выбрать одно или несколько помещений:
+                    </p>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2.5">
                     {[
                       { title: "Гостиная / Спальня", desc: "Комфорт и тепло" },
@@ -175,22 +189,43 @@ export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
                       { title: "Ванная комната", desc: "100% защита от влаги" },
                       { title: "Офис / Магазин", desc: "33-34 коммерческий класс" },
                       { title: "Загородный дом", desc: "Стойкость к перепадам" },
-                    ].map((item) => (
-                      <button
-                        key={item.title}
-                        type="button"
-                        onClick={() => setRoomType(item.title)}
-                        className={`p-3.5 rounded-2xl text-left border transition-all ${
-                          roomType === item.title
-                            ? "bg-[#C86D51]/10 border-[#C86D51] text-[#141413] shadow-xs"
-                            : "bg-white border-[#141413]/10 hover:border-[#141413]/25 text-[#141413]"
-                        }`}
-                      >
-                        <div className="text-xs font-bold">{item.title}</div>
-                        <div className="text-[11px] text-[#6A675F]">{item.desc}</div>
-                      </button>
-                    ))}
+                    ].map((item) => {
+                      const isSelected = selectedRooms.includes(item.title);
+                      return (
+                        <button
+                          key={item.title}
+                          type="button"
+                          onClick={() => toggleRoom(item.title)}
+                          className={`p-3.5 rounded-2xl text-left border transition-all duration-150 flex items-start justify-between gap-2 active:scale-95 ${
+                            isSelected
+                              ? "bg-[#C86D51]/10 border-[#C86D51] text-[#141413] shadow-xs ring-1 ring-[#C86D51]"
+                              : "bg-white border-[#141413]/10 hover:border-[#141413]/25 text-[#141413]"
+                          }`}
+                        >
+                          <div>
+                            <div className="text-xs font-bold leading-tight">{item.title}</div>
+                            <div className="text-[11px] text-[#6A675F] mt-0.5">{item.desc}</div>
+                          </div>
+                          <div
+                            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                              isSelected
+                                ? "bg-[#C86D51] border-[#C86D51] text-white"
+                                : "border-[#141413]/25 bg-white"
+                            }`}
+                          >
+                            {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
+
+                  {selectedRooms.length > 0 && (
+                    <div className="text-xs text-[#1E5E45] font-semibold pt-1 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Выбрано: {selectedRooms.join(", ")}</span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -441,8 +476,14 @@ export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
 
             <button
               type="button"
-              onClick={() => setStep(step + 1)}
-              className="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-[#141413] hover:bg-[#C86D51] flex items-center gap-2 transition-colors shadow-sm ml-auto"
+              onClick={() => {
+                if (step === 1 && selectedRooms.length === 0) {
+                  error("Выберите помещение", "Пожалуйста, выберите хотя бы одно помещение");
+                  return;
+                }
+                setStep(step + 1);
+              }}
+              className="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-[#141413] hover:bg-[#C86D51] flex items-center gap-2 transition-colors shadow-sm ml-auto active:scale-95 duration-150"
             >
               <span>Далее</span>
               <ArrowRight className="w-4 h-4" />

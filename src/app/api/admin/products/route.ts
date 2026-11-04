@@ -43,8 +43,8 @@ export async function POST(req: NextRequest) {
         stockQuantitySqm: Number(data.stockQuantitySqm) || 100,
         badges: data.badges,
         isEligibleForFreeInstall: Boolean(data.isEligibleForFreeInstall),
-        textureImage: data.textureImage || "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1200&q=80",
-        interiorImage: data.interiorImage || "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
+        textureImage: data.textureImage || "/images/products/quick-step-impressive-dub-naturalnyj-texture.jpg",
+        interiorImage: data.interiorImage || "/images/gallery/work_avenyu.jpg",
         description: data.description,
       },
     });

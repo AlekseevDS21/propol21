@@ -62,15 +62,41 @@ export async function GET(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const { id, status, managerNotes, measurementDate } = await req.json();
+    const {
+      id,
+      status,
+      managerNotes,
+      measurementDate,
+      installationDate,
+      assignedWorker,
+      measurerSheet,
+      estimatedTotalCost,
+      totalSqm,
+      items,
+    } = await req.json();
 
     const updated = await prisma.order.update({
       where: { id },
       data: {
         ...(status && { status }),
         ...(managerNotes !== undefined && { managerNotes }),
-        ...(measurementDate && { measurementDate: new Date(measurementDate) }),
+        ...(measurementDate !== undefined && {
+          measurementDate: measurementDate ? new Date(measurementDate) : null,
+        }),
+        ...(installationDate !== undefined && {
+          installationDate: installationDate ? new Date(installationDate) : null,
+        }),
+        ...(assignedWorker !== undefined && { assignedWorker }),
+        ...(measurerSheet !== undefined && {
+          measurerSheet:
+            typeof measurerSheet === "string" ? measurerSheet : JSON.stringify(measurerSheet),
+        }),
+        ...(estimatedTotalCost !== undefined && {
+          estimatedTotalCost: Number(estimatedTotalCost),
+        }),
+        ...(totalSqm !== undefined && { totalSqm: Number(totalSqm) }),
       },
+      include: { items: true },
     });
 
     return NextResponse.json({ success: true, order: updated });

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Package,
   Layers,
@@ -14,19 +15,46 @@ import {
   Trash2,
   X,
   Download,
+  Upload,
   Send,
   CheckCircle2,
   AlertCircle,
   Eye,
   RefreshCw,
   Search,
-  DollarSign,
-  TrendingUp,
   Percent,
+  Calendar as CalendarIcon,
+  Sparkles,
+  QrCode,
+  FileSpreadsheet,
+  Printer,
+  ChevronRight,
+  Filter,
+  Save,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { ToastProvider, useToast } from "@/components/ui/Toast";
+import OrdersKanbanBoard from "@/components/admin/OrdersKanbanBoard";
+import ScheduleCalendar from "@/components/admin/ScheduleCalendar";
+import VisualSiteEditor from "@/components/admin/VisualSiteEditor";
+import PromotionsManager from "@/components/admin/PromotionsManager";
+import NotificationsCenter from "@/components/admin/NotificationsCenter";
+import ShowroomPriceTagModal from "@/components/admin/ShowroomPriceTagModal";
 
 export default function AdminPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<div className="p-8 text-center text-xs text-[#6A675F]">Загрузка панели управления...</div>}>
+        <AdminContent />
+      </Suspense>
+    </ToastProvider>
+  );
+}
+
+function AdminContent() {
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get("tab") as any;
+
   // Auth state
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
@@ -37,8 +65,12 @@ export default function AdminPage() {
 
   // Active admin tab
   const [activeTab, setActiveTab] = useState<
-    "orders" | "catalog" | "promos" | "notifications" | "settings"
-  >("orders");
+    "orders" | "calendar" | "catalog" | "visual-editor" | "promos" | "notifications" | "settings"
+  >(urlTab || "orders");
+
+  useEffect(() => {
+    if (urlTab) setActiveTab(urlTab);
+  }, [urlTab]);
 
   // Data states
   const [orders, setOrders] = useState<any[]>([]);
@@ -52,6 +84,20 @@ export default function AdminPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState("");
 
+  // Catalog specific states
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogCategoryFilter, setCatalogCategoryFilter] = useState("ALL");
+  const [catalogBrandFilter, setCatalogBrandFilter] = useState("ALL");
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [isPriceTagModalOpen, setIsPriceTagModalOpen] = useState(false);
+  const [priceTagProducts, setPriceTagProducts] = useState<any[]>([]);
+
+  // Excel Import / Export modal
+  const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [excelPreview, setExcelPreview] = useState<any | null>(null);
+  const [isExcelUploading, setIsExcelUploading] = useState(false);
+
   // Bulk Price Modal state
   const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
   const [bulkBrandId, setBulkBrandId] = useState("ALL");
@@ -60,6 +106,8 @@ export default function AdminPage() {
   // Edit / Create Product Modal state
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+
+  const { success, error: toastError } = useToast();
 
   // Check auth on mount
   useEffect(() => {
@@ -144,117 +192,102 @@ export default function AdminPage() {
     }
   };
 
-  // Status changer for orders
-  const handleUpdateOrderStatus = async (orderId: string, newStatus: string) => {
+  // Orders update handler
+  const handleUpdateOrder = async (orderId: string, updates: any) => {
     try {
       const res = await fetch("/api/admin/orders", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: orderId, status: newStatus }),
+        body: JSON.stringify({ id: orderId, ...updates }),
       });
       const data = await res.json();
       if (data.success) {
         setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
+          prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o))
         );
-        showMessage("Статус заказа обновлен");
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  // Bulk price changer
-  const handleApplyBulkPrice = async () => {
-    try {
-      const res = await fetch("/api/admin/products", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          brandId: bulkBrandId,
-          percentageChange: bulkPercent,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        showMessage(data.message);
-        setIsBulkPriceModalOpen(false);
-        loadAllData();
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  // Send Test Notification
-  const handleTestNotification = async (channel: string) => {
-    try {
-      showMessage(`Отправка тестового запроса в ${channel}...`);
-      const res = await fetch("/api/admin/notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        showMessage(`✅ ${data.message}`);
-        // Reload logs
-        const notifRes = await fetch("/api/admin/notifications").then((r) => r.json());
-        if (notifRes.success) setNotifLogs(notifRes.logs);
-      } else {
-        showMessage(`❌ Ошибка: ${data.error}`);
+        success("Заказ обновлен!", `Статус / данные заказа успешно изменены.`);
       }
     } catch (err: any) {
-      showMessage(`❌ Сетевая ошибка: ${err.message}`);
+      toastError("Ошибка", err.message);
     }
   };
 
-  // Save Settings
-  const handleSaveSettings = async (e: React.FormEvent) => {
+  // Settings update handler (Visual editor & site settings)
+  const handleSaveSettings = async (updatedSettings: any) => {
+    const res = await fetch("/api/admin/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updatedSettings),
+    });
+    const data = await res.json();
+    if (data.success) {
+      setSiteSettings(data.settings);
+      loadAllData();
+    } else {
+      throw new Error(data.error || "Не удалось сохранить настройки");
+    }
+  };
+
+  // Bulk Price Update Handler
+  const handleBulkPriceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(siteSettings),
-      });
-      const data = await res.json();
-      if (data.success) {
-        showMessage("Настройки сайта успешно сохранены!");
+      const targetProducts = products.filter(
+        (p) => bulkBrandId === "ALL" || p.brandId === bulkBrandId
+      );
+
+      for (const p of targetProducts) {
+        const factor = 1 + bulkPercent / 100;
+        const newPrice = Math.round(p.pricePerSqm * factor);
+        await fetch("/api/admin/products", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: p.id,
+            pricePerSqm: newPrice,
+            oldPricePerSqm: p.pricePerSqm,
+          }),
+        });
       }
-    } catch (err) {
-      console.error(err);
+
+      success(
+        "Цены обновлены!",
+        `Изменены цены для ${targetProducts.length} товаров на ${bulkPercent > 0 ? "+" : ""}${bulkPercent}%`
+      );
+      setIsBulkPriceModalOpen(false);
+      loadAllData();
+    } catch (err: any) {
+      toastError("Ошибка обновления цен", err.message);
     }
   };
 
-  const showMessage = (msg: string) => {
-    setActionMessage(msg);
-    setTimeout(() => setActionMessage(""), 4000);
-  };
-
-  // ── Product CRUD ───────────────────────────────────────────────
-  const emptyProduct = {
-    title: "",
-    sku: "",
-    categoryId: "",
-    brandId: "",
-    pricePerSqm: 0,
-    oldPricePerSqm: null as number | null,
-    packSqm: 1.98,
-    thicknessMm: null as number | null,
-    wearClass: null as string | null,
-    pattern: null as string | null,
-    waterResistance: null as string | null,
-    textureImage: "",
-    interiorImage: null as string | null,
-    description: null as string | null,
-    badges: null as string | null,
-    isEligibleForFreeInstall: false,
-    isInStock: true,
-  };
-
+  // Product Edit / Create Handlers
   const openCreateProduct = () => {
-    setEditingProduct({ ...emptyProduct });
+    setEditingProduct({
+      title: "",
+      sku: `QS-${Math.floor(1000 + Math.random() * 9000)}`,
+      categoryId: categories[0]?.id || "",
+      brandId: brands[0]?.id || "",
+      pricePerSqm: 2490,
+      oldPricePerSqm: 2890,
+      packSqm: 1.835,
+      rollWidths: "",
+      wearClass: "33",
+      thicknessMm: 8.0,
+      waterResistance: "Водостойкий 72ч",
+      pattern: "Классическая доска",
+      bevel: "4-сторонняя",
+      lockType: "Uniclic",
+      inStock: true,
+      stockQuantitySqm: 150,
+      badges: "Укладка в подарок,Хит",
+      isEligibleForFreeInstall: true,
+      textureImage:
+        "/images/products/quick-step-impressive-dub-naturalnyj-texture.jpg",
+      interiorImage:
+        "/images/gallery/work_avenyu.jpg",
+      description: "Официальная коллекция с повышенной защитой от царапин Scratch Guard.",
+    });
     setIsProductModalOpen(true);
   };
 
@@ -265,43 +298,129 @@ export default function AdminPage() {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProduct) return;
-    const isNew = !editingProduct.id;
     try {
+      const isCreate = !editingProduct.id;
       const res = await fetch("/api/admin/products", {
-        method: isNew ? "POST" : "PUT",
+        method: isCreate ? "POST" : "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editingProduct),
       });
       const data = await res.json();
       if (data.success) {
-        showMessage(isNew ? "Товар создан!" : "Товар обновлён!");
+        success(
+          isCreate ? "Товар добавлен!" : "Товар обновлен!",
+          editingProduct.title
+        );
         setIsProductModalOpen(false);
         setEditingProduct(null);
         loadAllData();
-      } else {
-        showMessage(`❌ Ошибка: ${data.error}`);
       }
     } catch (err: any) {
-      showMessage(`❌ ${err.message}`);
+      toastError("Ошибка", err.message);
     }
   };
 
   const handleDeleteProduct = async (id: string, title: string) => {
-    if (!confirm(`Удалить товар «${title}»? Это действие необратимо.`)) return;
+    if (!confirm(`Удалить товар «${title}»?`)) return;
     try {
-      const res = await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/products?id=${id}`, {
+        method: "DELETE",
+      });
       const data = await res.json();
       if (data.success) {
-        showMessage("Товар удалён.");
-        setProducts((prev) => prev.filter((p) => p.id !== id));
-      } else {
-        showMessage(`❌ ${data.error}`);
+        success("Товар удален", title);
+        loadAllData();
       }
     } catch (err: any) {
-      showMessage(`❌ ${err.message}`);
+      toastError("Ошибка удаления", err.message);
     }
   };
+
+  // Excel Upload & Preview Handlers
+  const handleExcelFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setExcelFile(file);
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("execute", "false"); // preview mode
+
+    setIsExcelUploading(true);
+    try {
+      const res = await fetch("/api/admin/products/excel", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success) {
+        setExcelPreview(data);
+      } else {
+        toastError("Ошибка парсинга Excel", data.error);
+      }
+    } catch (err: any) {
+      toastError("Ошибка файла", err.message);
+    } finally {
+      setIsExcelUploading(false);
+    }
+  };
+
+  const handleExcelExecuteUpload = async () => {
+    if (!excelFile) return;
+    setIsExcelUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", excelFile);
+      formData.append("execute", "true");
+
+      const res = await fetch("/api/admin/products/excel", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success) {
+        success("Каталог синхронизирован!", data.message);
+        setIsExcelModalOpen(false);
+        setExcelPreview(null);
+        setExcelFile(null);
+        loadAllData();
+      } else {
+        toastError("Ошибка импорта", data.error);
+      }
+    } catch (err: any) {
+      toastError("Ошибка импорта", err.message);
+    } finally {
+      setIsExcelUploading(false);
+    }
+  };
+
+  // Showroom Price Tags
+  const handlePrintPriceTags = (itemsToPrint?: any[]) => {
+    const targets = itemsToPrint || products.filter((p) => selectedProductIds.includes(p.id));
+    if (targets.length === 0) {
+      toastError("Товары не выбраны", "Выберите хотя бы один товар галочкой для печати ценника.");
+      return;
+    }
+    setPriceTagProducts(targets);
+    setIsPriceTagModalOpen(true);
+  };
+
+  // Filtered Products
+  const filteredProducts = products.filter((p) => {
+    const q = catalogSearch.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      p.title?.toLowerCase().includes(q) ||
+      p.sku?.toLowerCase().includes(q) ||
+      p.brand?.name?.toLowerCase().includes(q);
+
+    const matchesCategory =
+      catalogCategoryFilter === "ALL" || p.categoryId === catalogCategoryFilter;
+    const matchesBrand =
+      catalogBrandFilter === "ALL" || p.brandId === catalogBrandFilter;
+
+    return matchesSearch && matchesCategory && matchesBrand;
+  });
 
   // Login view
   if (isAuthenticated === false) {
@@ -309,9 +428,11 @@ export default function AdminPage() {
       <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white rounded-3xl p-8 border border-[#141413]/10 shadow-xl space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#141413] text-[#FAF8F5] flex items-center justify-center font-black text-xl">
-              ПП
-            </div>
+            <img
+              src="/images/logo.png"
+              alt="ПроПол21"
+              className="h-12 w-auto mx-auto object-contain"
+            />
             <h1 className="text-2xl font-black text-[#141413]">Панель управления</h1>
             <p className="text-xs text-[#6A675F]">
               Салон «ПроПол21» • ТСК «Чувашгосснаб», Чебоксары
@@ -381,30 +502,30 @@ export default function AdminPage() {
       {/* Top Admin Header */}
       <header className="bg-[#141413] text-white px-4 py-3 flex items-center justify-between border-b border-white/10 sticky top-0 z-30">
         <div className="flex items-center gap-4">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#C86D51] text-white flex items-center justify-center font-black text-sm">
-              ПП
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#FAF8F5] p-1 flex items-center justify-center shrink-0">
+              <img src="/images/logo-icon.png" alt="ПроПол21" className="w-6 h-6 object-contain" />
             </div>
             <span className="font-extrabold text-base">
-              ПроПол21 <span className="text-[#C86D51] text-xs font-normal">CMS</span>
+              ПроПол<span className="text-[#C86D51]">21</span> <span className="text-[#C86D51] text-xs font-normal">CMS 2026</span>
             </span>
           </Link>
 
           <span className="hidden sm:inline text-white/30">|</span>
-
           <span className="hidden sm:inline text-xs text-white/70">
-            {currentUser?.name || "Администратор"}
+            {currentUser?.name || "Менеджер салона"}
           </span>
         </div>
 
-        {/* Global Feedback Banner */}
-        {actionMessage && (
-          <div className="px-3 py-1 rounded-lg bg-[#1E5E45] text-white text-xs font-semibold animate-fade-in">
-            {actionMessage}
-          </div>
-        )}
-
         <div className="flex items-center gap-3">
+          <button
+            onClick={loadAllData}
+            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white/80 transition-colors"
+            title="Обновить данные"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+          </button>
+
           <Link
             href="/"
             target="_blank"
@@ -423,23 +544,26 @@ export default function AdminPage() {
         </div>
       </header>
 
-      {/* Main Admin Navigation Tabs */}
+      {/* Main Admin Navigation Tabs (12 Modules Hub) */}
       <div className="bg-white border-b border-[#141413]/8 px-4">
-        <div className="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto py-2">
+        <div className="max-w-7xl mx-auto flex items-center gap-1.5 overflow-x-auto py-2">
           {[
-            { id: "orders", label: "Заявки и заказы", icon: Package, badge: orders.length },
-            { id: "catalog", label: "Каталог товаров", icon: Layers, badge: products.length },
-            { id: "promos", label: "Акции и промо", icon: Gift, badge: promos.length },
-            { id: "notifications", label: "Мультиканальный Hub", icon: Bell },
-            { id: "settings", label: "Реквизиты и настройки", icon: Settings },
+            { id: "orders", label: "Канбан заявок", icon: Package, badge: orders.length },
+            { id: "calendar", label: "Календарь выездов", icon: CalendarIcon },
+            { id: "catalog", label: "Каталог и склад", icon: Layers, badge: products.length },
+            { id: "visual-editor", label: "Визуальный конструктор", icon: Sparkles },
+            { id: "promos", label: "Управление акциями", icon: Gift, badge: promos.length },
+            { id: "notifications", label: "Центр уведомлений", icon: Bell },
+            { id: "settings", label: "Реквизиты и салон", icon: Settings },
           ].map((tab) => {
             const Icon = tab.icon;
+            const isTabActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all flex items-center gap-2 ${
-                  activeTab === tab.id
+                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all flex items-center gap-2 ${
+                  isTabActive
                     ? "bg-[#141413] text-white shadow-xs"
                     : "text-[#6A675F] hover:text-[#141413] hover:bg-black/5"
                 }`}
@@ -449,7 +573,9 @@ export default function AdminPage() {
                 {tab.badge !== undefined && (
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums ${
-                      activeTab === tab.id ? "bg-[#C86D51] text-white" : "bg-[#FAF8F5] text-[#6A675F]"
+                      isTabActive
+                        ? "bg-[#C86D51] text-white"
+                        : "bg-[#FAF8F5] text-[#6A675F]"
                     }`}
                   >
                     {tab.badge}
@@ -463,684 +589,120 @@ export default function AdminPage() {
 
       {/* Admin Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
-        {/* ================= TAB 1: ORDERS DASHBOARD ================= */}
+        {/* ================= TAB 1: KANBAN ORDERS ================= */}
         {activeTab === "orders" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <OrdersKanbanBoard
+            orders={orders}
+            onUpdateOrder={handleUpdateOrder}
+            onRefresh={loadAllData}
+          />
+        )}
+
+        {/* ================= TAB 2: SCHEDULE CALENDAR ================= */}
+        {activeTab === "calendar" && (
+          <ScheduleCalendar
+            orders={orders}
+            onUpdateOrder={handleUpdateOrder}
+            onSelectOrder={(ord) => {
+              setActiveTab("orders");
+            }}
+          />
+        )}
+
+        {/* ================= TAB 3: CATALOG & EXCEL & SHOWROOM TAGS ================= */}
+        {activeTab === "catalog" && (
+          <div className="space-y-5">
+            {/* Catalog Controls Header */}
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-4 rounded-3xl border border-[#141413]/10 shadow-2xs">
               <div>
-                <h2 className="text-xl font-black text-[#141413]">
-                  Управление заказами и заявками
+                <h2 className="text-lg sm:text-xl font-black text-[#141413]">
+                  Каталог напольных покрытий и склад
                 </h2>
                 <p className="text-xs text-[#6A675F]">
-                  Все входящие заявки на бронирование, замер и результаты 2-минутного квиза
+                  Всего позиций: {products.length} • Excel выгрузка/загрузка • Печать ценников с QR-кодом
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <a
-                  href="/api/admin/orders?format=csv"
-                  className="px-3.5 py-2 rounded-xl bg-white border border-[#141413]/10 hover:border-[#141413]/25 font-bold text-xs text-[#141413] flex items-center gap-1.5 shadow-2xs"
+              {/* Action Toolbar */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openCreateProduct}
+                  className="py-2 px-3.5 rounded-xl bg-[#141413] hover:bg-[#C86D51] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all"
                 >
-                  <Download className="w-4 h-4 text-[#C86D51]" />
-                  <span>Экспорт в Excel / CSV</span>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Новый товар</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handlePrintPriceTags()}
+                  className="py-2 px-3.5 rounded-xl bg-white hover:bg-[#FAF8F5] border border-[#141413]/15 text-[#141413] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-2xs"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-[#C86D51]" />
+                  <span>Печать ценников ({selectedProductIds.length || "Все"})</span>
+                </button>
+
+                <a
+                  href="/api/admin/products/excel"
+                  className="py-2 px-3.5 rounded-xl bg-white hover:bg-[#FAF8F5] border border-[#141413]/15 text-[#141413] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-2xs"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Экспорт .xlsx</span>
                 </a>
 
                 <button
-                  onClick={loadAllData}
-                  className="p-2 rounded-xl bg-white border border-[#141413]/10 hover:bg-black/5 text-[#6A675F]"
-                  title="Обновить список"
+                  type="button"
+                  onClick={() => setIsExcelModalOpen(true)}
+                  className="py-2 px-3.5 rounded-xl bg-white hover:bg-[#FAF8F5] border border-[#141413]/15 text-[#141413] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-2xs"
                 >
-                  <RefreshCw className="w-4 h-4" />
+                  <Upload className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Импорт .xlsx</span>
                 </button>
-              </div>
-            </div>
 
-            {/* Orders Table */}
-            <div className="bg-white rounded-3xl border border-[#141413]/10 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAF8F5] border-b border-[#141413]/8 text-[#6A675F] font-bold">
-                    <tr>
-                      <th className="p-3.5">№ Заказа / Источник</th>
-                      <th className="p-3.5">Клиент / Связь</th>
-                      <th className="p-3.5">Параметры</th>
-                      <th className="p-3.5">Сумма сметы</th>
-                      <th className="p-3.5">Запрошенные услуги</th>
-                      <th className="p-3.5">Статус</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#141413]/6">
-                    {orders.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="p-8 text-center text-[#6A675F]">
-                          Новых заявок пока нет
-                        </td>
-                      </tr>
-                    ) : (
-                      orders.map((o) => (
-                        <tr key={o.id} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                          <td className="p-3.5 align-top">
-                            <div className="font-bold text-[#141413]">{o.orderNumber}</div>
-                            <div className="text-[10px] text-[#6A675F] mt-0.5">
-                              {new Date(o.createdAt).toLocaleString("ru-RU")}
-                            </div>
-                            <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#EFE9DD] text-[#141413]">
-                              {o.source}
-                            </span>
-                          </td>
-
-                          <td className="p-3.5 align-top">
-                            <div className="font-bold text-[#141413]">{o.customerName}</div>
-                            <a
-                              href={`tel:${o.customerPhone}`}
-                              className="text-[#C86D51] font-semibold hover:underline block"
-                            >
-                              {o.customerPhone}
-                            </a>
-                            <div className="text-[10px] text-[#6A675F] mt-0.5">
-                              Связь: {o.contactMethod}
-                            </div>
-                            {o.address && (
-                              <div className="text-[10px] text-[#6A675F] mt-1 max-w-xs">
-                                📍 {o.address}
-                              </div>
-                            )}
-                          </td>
-
-                          <td className="p-3.5 align-top tabular-nums">
-                            <div className="font-bold text-[#141413]">{o.totalSqm} м²</div>
-                            <div className="text-[10px] text-[#6A675F]">
-                              {o.totalPacks} уп.
-                            </div>
-                            {o.comment && (
-                              <div className="text-[10px] text-[#6A675F] mt-1 max-w-xs whitespace-pre-line">
-                                💬 {o.comment}
-                              </div>
-                            )}
-                          </td>
-
-                          <td className="p-3.5 align-top tabular-nums">
-                            <div className="font-black text-sm text-[#141413]">
-                              {formatPrice(o.estimatedTotalCost)}
-                            </div>
-                            <div className="text-[10px] text-[#1E5E45] font-semibold">
-                              Без предоплаты
-                            </div>
-                          </td>
-
-                          <td className="p-3.5 align-top">
-                            <div className="space-y-1">
-                              {o.freeInstallationApplied && (
-                                <span className="inline-block px-2 py-0.5 rounded-full bg-[#EBF5F0] text-[#1E5E45] text-[10px] font-bold">
-                                  🎁 Укладка в подарок
-                                </span>
-                              )}
-                              {o.servicesRequested && (
-                                <div className="text-[10px] text-[#6A675F]">
-                                  {o.servicesRequested}
-                                </div>
-                              )}
-                            </div>
-                          </td>
-
-                          <td className="p-3.5 align-top">
-                            <select
-                              value={o.status}
-                              onChange={(e) => handleUpdateOrderStatus(o.id, e.target.value)}
-                              className={`px-2.5 py-1 rounded-xl text-xs font-bold border ${
-                                o.status === "NEW"
-                                  ? "bg-amber-50 text-amber-700 border-amber-300"
-                                  : o.status === "IN_PROGRESS"
-                                  ? "bg-blue-50 text-blue-700 border-blue-300"
-                                  : o.status === "COMPLETED"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                                  : "bg-gray-100 text-gray-700 border-gray-300"
-                              }`}
-                            >
-                              <option value="NEW">Новая заявка</option>
-                              <option value="IN_PROGRESS">В работе</option>
-                              <option value="MEASUREMENT_SCHEDULED">Замер назначен</option>
-                              <option value="WAREHOUSE_PICKING">Комплектуется</option>
-                              <option value="COMPLETED">Завершена</option>
-                              <option value="CANCELLED">Отменена</option>
-                            </select>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= TAB 2: CATALOG MANAGEMENT ================= */}
-        {activeTab === "catalog" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-black text-[#141413]">Каталог напольных покрытий</h2>
-                <p className="text-xs text-[#6A675F]">
-                  Всего товаров: {products.length} • Quick-Step, Clix Floor, Alta Step, Tarkett
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
                 <button
-                  onClick={openCreateProduct}
-                  className="px-3.5 py-2 rounded-xl bg-[#141413] text-white hover:bg-[#C86D51] font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Новый товар</span>
-                </button>
-                <button
+                  type="button"
                   onClick={() => setIsBulkPriceModalOpen(true)}
-                  className="px-3.5 py-2 rounded-xl bg-white border border-[#141413]/10 hover:border-[#141413]/25 font-bold text-xs text-[#141413] flex items-center gap-1.5 shadow-2xs"
+                  className="py-2 px-3 rounded-xl bg-white hover:bg-[#FAF8F5] border border-[#141413]/15 text-[#141413] font-bold text-xs flex items-center gap-1 shadow-2xs"
                 >
-                  <Percent className="w-4 h-4 text-[#C86D51]" />
-                  <span>Пакетное изменение цен</span>
+                  <Percent className="w-3.5 h-3.5 text-[#C86D51]" />
+                  <span>Цены %</span>
                 </button>
               </div>
             </div>
 
-            {/* Products Table */}
-            <div className="bg-white rounded-3xl border border-[#141413]/10 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAF8F5] border-b border-[#141413]/8 text-[#6A675F] font-bold">
-                    <tr>
-                      <th className="p-3.5">Товар / Фото</th>
-                      <th className="p-3.5">Бренд & Категория</th>
-                      <th className="p-3.5">Характеристики</th>
-                      <th className="p-3.5">Цена / м²</th>
-                      <th className="p-3.5">Наличие</th>
-                      <th className="p-3.5 text-right">Уп. / Действия</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#141413]/6">
-                    {products.map((p) => (
-                      <tr key={p.id} className="hover:bg-[#FAF8F5]/60 transition-colors">
-                        <td className="p-3.5">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={p.textureImage}
-                              alt={p.title}
-                              className="w-12 h-12 rounded-xl object-cover border border-[#141413]/6 shrink-0"
-                            />
-                            <div>
-                              <div className="font-bold text-[#141413] line-clamp-1">{p.title}</div>
-                              <div className="text-[10px] text-[#6A675F] font-mono">
-                                Арт. {p.sku}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="p-3.5">
-                          <div className="font-bold text-[#141413]">{p.brand?.name}</div>
-                          <div className="text-[10px] text-[#6A675F]">{p.category?.name}</div>
-                        </td>
-
-                        <td className="p-3.5">
-                          <div className="text-[11px] text-[#141413]">
-                            {p.wearClass ? `${p.wearClass} класс` : ""}{" "}
-                            {p.thicknessMm ? `• ${p.thicknessMm} мм` : ""}
-                          </div>
-                          <div className="text-[10px] text-[#6A675F]">
-                            {p.waterResistance || ""}
-                          </div>
-                        </td>
-
-                        <td className="p-3.5 tabular-nums">
-                          <div className="font-black text-sm text-[#141413]">
-                            {formatPrice(p.pricePerSqm)}
-                          </div>
-                          {p.oldPricePerSqm && (
-                            <div className="text-[10px] text-[#6A675F] line-through">
-                              {formatPrice(p.oldPricePerSqm)}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="p-3.5">
-                          <span className="px-2 py-0.5 rounded-full bg-[#EBF5F0] text-[#1E5E45] font-bold text-[10px]">
-                            В наличии
-                          </span>
-                        </td>
-
-                        <td className="p-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => openEditProduct(p)}
-                              className="p-1.5 rounded-lg bg-[#FAF8F5] hover:bg-[#141413] hover:text-white border border-[#141413]/10 transition-colors"
-                              title="Редактировать"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteProduct(p.id, p.title)}
-                              className="p-1.5 rounded-lg bg-[#FAF8F5] hover:bg-red-500 hover:text-white border border-[#141413]/10 transition-colors"
-                              title="Удалить"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= TAB 3: PROMOTIONS ================= */}
-        {activeTab === "promos" && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-xl font-black text-[#141413]">Управление промо-акциями</h2>
-              <p className="text-xs text-[#6A675F]">
-                Флагманские скидки, порог для бесплатной укладки (50 м²) и маркировка интернет-рекламы (ERID)
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {promos.map((pr) => (
-                <div
-                  key={pr.id}
-                  className="p-5 rounded-3xl bg-white border border-[#141413]/10 shadow-sm space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#C86D51] text-white text-[10px] font-bold">
-                      {pr.shortBadge}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#1E5E45]">Активна</span>
-                  </div>
-
-                  <h3 className="font-bold text-sm text-[#141413]">{pr.title}</h3>
-                  <p className="text-xs text-[#6A675F] leading-relaxed">{pr.description}</p>
-
-                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#141413]/6 text-xs space-y-1">
-                    <div>
-                      <strong>Порог активации:</strong> {pr.minSqmThreshold} м²
-                    </div>
-                    {pr.savingText && (
-                      <div className="text-[#C86D51] font-bold">
-                        {pr.savingText}
-                      </div>
-                    )}
-                    {pr.erid && (
-                      <div className="text-[10px] text-[#6A675F]">ERID: {pr.erid}</div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ================= TAB 4: MULTI-CHANNEL NOTIFICATIONS HUB ================= */}
-        {activeTab === "notifications" && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-xl font-black text-[#141413]">
-                Центр мультиканальных уведомлений
-              </h2>
-              <p className="text-xs text-[#6A675F]">
-                Мгновенное оповещение менеджеров салона «ПроПол21» при поступлении новых заказов
-              </p>
-            </div>
-
-            {/* Channels Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Telegram Bot */}
-              <div className="p-5 rounded-3xl bg-white border border-[#141413]/10 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#24A1DE] text-white flex items-center justify-center font-bold text-sm">
-                      TG
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-sm text-[#141413]">Telegram Bot</h3>
-                      <p className="text-[11px] text-[#6A675F]">Группа менеджеров и личные чаты</p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-[#EBF5F0] text-[#1E5E45] font-bold text-[10px]">
-                    Подключен
-                  </span>
-                </div>
-
-                <p className="text-xs text-[#6A675F] leading-relaxed">
-                  Отправляет отформатированную карточку заказа: номер телефона, выбранный ламинат/кварц-винил,
-                  квадратные метры, флаг «Укладка в подарок» и адрес объекта.
-                </p>
-
-                <button
-                  onClick={() => handleTestNotification("TELEGRAM")}
-                  className="w-full py-2.5 rounded-xl bg-[#24A1DE] hover:bg-[#1C82B5] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-xs"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Отправить тестовое уведомление в Telegram</span>
-                </button>
+            {/* Filters Row */}
+            <div className="flex flex-col sm:flex-row gap-3 bg-white p-3 rounded-2xl border border-[#141413]/10 text-xs">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#6A675F]" />
+                <input
+                  type="text"
+                  placeholder="Поиск по названию или артикулу..."
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#141413]/10 font-semibold"
+                />
               </div>
 
-              {/* Email SMTP */}
-              <div className="p-5 rounded-3xl bg-white border border-[#141413]/10 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#141413] text-white flex items-center justify-center font-bold text-sm">
-                      @
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-sm text-[#141413]">Email (SMTP)</h3>
-                      <p className="text-[11px] text-[#6A675F]">
-                        propol21@bk.ru, nosov77@bk.ru
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-[#EBF5F0] text-[#1E5E45] font-bold text-[10px]">
-                    Подключен
-                  </span>
-                </div>
-
-                <p className="text-xs text-[#6A675F] leading-relaxed">
-                  Дублирует подробные спецификации заказов на официальные почтовые ящики руководителей для
-                  архивирования и бухгалтерской сверки.
-                </p>
-
-                <button
-                  onClick={() => handleTestNotification("EMAIL_SMTP")}
-                  className="w-full py-2.5 rounded-xl bg-[#141413] hover:bg-[#C86D51] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-xs"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Отправить тестовое письмо на propol21@bk.ru</span>
-                </button>
-              </div>
-
-              {/* VK Messages */}
-              <div className="p-5 rounded-3xl bg-white border border-[#141413]/10 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#0077FF] text-white flex items-center justify-center font-bold text-sm">
-                      VK
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-sm text-[#141413]">ВКонтакте (vk.com/pro_pol21)</h3>
-                      <p className="text-[11px] text-[#6A675F]">Сообщения сообщества</p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-[#EBF5F0] text-[#1E5E45] font-bold text-[10px]">
-                    Подключен
-                  </span>
-                </div>
-
-                <p className="text-xs text-[#6A675F] leading-relaxed">
-                  Оповещает администраторов официального сообщества ВКонтакте о новых клиентах из соцсетей.
-                </p>
-
-                <button
-                  onClick={() => handleTestNotification("VK")}
-                  className="w-full py-2.5 rounded-xl bg-[#0077FF] hover:bg-[#0062D6] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-xs"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Отправить тест в VK</span>
-                </button>
-              </div>
-
-              {/* CRM Webhook */}
-              <div className="p-5 rounded-3xl bg-white border border-[#141413]/10 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#1E5E45] text-white flex items-center justify-center font-bold text-sm">
-                      API
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-sm text-[#141413]">Custom CRM Webhook</h3>
-                      <p className="text-[11px] text-[#6A675F]">Bitrix24 / amoCRM / Green-API</p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-gray-100 text-[#6A675F] font-bold text-[10px]">
-                    Готов к включению
-                  </span>
-                </div>
-
-                <p className="text-xs text-[#6A675F] leading-relaxed">
-                  Автоматическая передача структурированного JSON-лида во внешнюю CRM-систему салона по REST API.
-                </p>
-
-                <button
-                  onClick={() => handleTestNotification("WEBHOOK")}
-                  className="w-full py-2.5 rounded-xl bg-[#1E5E45] hover:bg-[#164734] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-xs"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Проверить отправку Webhook</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Notification Delivery Log Table */}
-            <div className="bg-white rounded-3xl border border-[#141413]/10 shadow-sm overflow-hidden space-y-3 p-5">
-              <h3 className="font-black text-sm text-[#141413]">
-                Журнал доставки уведомлений (Audit Log)
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAF8F5] border-b border-[#141413]/8 text-[#6A675F] font-bold">
-                    <tr>
-                      <th className="p-2.5">Время</th>
-                      <th className="p-2.5">Канал</th>
-                      <th className="p-2.5">Получатель</th>
-                      <th className="p-2.5">Статус</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#141413]/6">
-                    {notifLogs.slice(0, 10).map((lg) => (
-                      <tr key={lg.id}>
-                        <td className="p-2.5 text-[#6A675F] tabular-nums">
-                          {new Date(lg.createdAt).toLocaleTimeString("ru-RU")}
-                        </td>
-                        <td className="p-2.5 font-bold text-[#141413]">{lg.channel}</td>
-                        <td className="p-2.5 text-[#6A675F] font-mono text-[11px]">
-                          {lg.recipient}
-                        </td>
-                        <td className="p-2.5">
-                          {lg.status === "SUCCESS" ? (
-                            <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold text-[10px]">
-                              Успешно доставлено
-                            </span>
-                          ) : (
-                            <span className="text-red-700 bg-red-50 px-2 py-0.5 rounded font-bold text-[10px]">
-                              Ошибка
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= TAB 5: SITE SETTINGS & REQUISITES ================= */}
-        {activeTab === "settings" && siteSettings && (
-          <form onSubmit={handleSaveSettings} className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-black text-[#141413]">
-                  Реквизиты и глобальные контакты
-                </h2>
-                <p className="text-xs text-[#6A675F]">
-                  Эти данные автоматически отображаются в шапке, футере, контактах и юридических соглашениях
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                className="px-5 py-2.5 rounded-xl bg-[#C86D51] hover:bg-[#B4583D] text-white font-bold text-xs shadow-md transition-colors"
-              >
-                Сохранить настройки
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Phones & Hours */}
-              <div className="p-6 rounded-3xl bg-white border border-[#141413]/10 shadow-sm space-y-4">
-                <h3 className="font-bold text-sm text-[#141413] border-b border-[#141413]/8 pb-2">
-                  Телефоны и график работы
-                </h3>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#6A675F] mb-1">
-                    Основной телефон салона:
-                  </label>
-                  <input
-                    type="text"
-                    value={siteSettings.phonePrimary || ""}
-                    onChange={(e) =>
-                      setSiteSettings({ ...siteSettings, phonePrimary: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-xs font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#6A675F] mb-1">
-                    Второй рабочий телефон:
-                  </label>
-                  <input
-                    type="text"
-                    value={siteSettings.phoneSecondary || ""}
-                    onChange={(e) =>
-                      setSiteSettings({ ...siteSettings, phoneSecondary: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-xs font-bold"
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-[11px] text-[#6A675F] mb-1">Будни:</label>
-                    <input
-                      type="text"
-                      value={siteSettings.workingHoursWeekdays || ""}
-                      onChange={(e) =>
-                        setSiteSettings({ ...siteSettings, workingHoursWeekdays: e.target.value })
-                      }
-                      className="w-full px-2 py-1.5 rounded-lg border border-[#141413]/15 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-[#6A675F] mb-1">Суббота:</label>
-                    <input
-                      type="text"
-                      value={siteSettings.workingHoursSaturday || ""}
-                      onChange={(e) =>
-                        setSiteSettings({ ...siteSettings, workingHoursSaturday: e.target.value })
-                      }
-                      className="w-full px-2 py-1.5 rounded-lg border border-[#141413]/15 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-[#6A675F] mb-1">Воскресенье:</label>
-                    <input
-                      type="text"
-                      value={siteSettings.workingHoursSunday || ""}
-                      onChange={(e) =>
-                        setSiteSettings({ ...siteSettings, workingHoursSunday: e.target.value })
-                      }
-                      className="w-full px-2 py-1.5 rounded-lg border border-[#141413]/15 text-xs"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Legal Entity (ЗоЗПП / 152-ФЗ) */}
-              <div className="p-6 rounded-3xl bg-white border border-[#141413]/10 shadow-sm space-y-4">
-                <h3 className="font-bold text-sm text-[#141413] border-b border-[#141413]/8 pb-2">
-                  Юридические реквизиты (Закон РФ)
-                </h3>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#6A675F] mb-1">
-                    Наименование юридического лица / ИП:
-                  </label>
-                  <input
-                    type="text"
-                    value={siteSettings.legalEntityName || ""}
-                    onChange={(e) =>
-                      setSiteSettings({ ...siteSettings, legalEntityName: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-xs font-bold"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#6A675F] mb-1">ИНН:</label>
-                    <input
-                      type="text"
-                      value={siteSettings.inn || ""}
-                      onChange={(e) => setSiteSettings({ ...siteSettings, inn: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#6A675F] mb-1">
-                      ОГРНИП:
-                    </label>
-                    <input
-                      type="text"
-                      value={siteSettings.ogrnip || ""}
-                      onChange={(e) =>
-                        setSiteSettings({ ...siteSettings, ogrnip: e.target.value })
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#6A675F] mb-1">
-                    Фактический адрес салона в Чебоксарах:
-                  </label>
-                  <input
-                    type="text"
-                    value={siteSettings.addressFull || ""}
-                    onChange={(e) =>
-                      setSiteSettings({ ...siteSettings, addressFull: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-xs"
-                  />
-                </div>
-              </div>
-            </div>
-          </form>
-        )}
-      </main>
-
-      {/* Bulk Price Update Modal */}
-      {isBulkPriceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl space-y-4">
-            <h3 className="font-black text-base text-[#141413]">
-              Пакетное изменение цен на покрытия
-            </h3>
-            <p className="text-xs text-[#6A675F]">
-              Позволяет быстро переоценить товары при изменении прайс-листов заводов-изготовителей.
-            </p>
-
-            <div>
-              <label className="block text-xs font-bold text-[#141413] mb-1">Выберите бренд:</label>
               <select
-                value={bulkBrandId}
-                onChange={(e) => setBulkBrandId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-xs font-bold"
+                value={catalogCategoryFilter}
+                onChange={(e) => setCatalogCategoryFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#141413]/10 font-bold"
               >
-                <option value="ALL">Все бренды (весь каталог)</option>
+                <option value="ALL">Все категории ({categories.length})</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={catalogBrandFilter}
+                onChange={(e) => setCatalogBrandFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#141413]/10 font-bold"
+              >
+                <option value="ALL">Все бренды ({brands.length})</option>
                 {brands.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -1149,288 +711,621 @@ export default function AdminPage() {
               </select>
             </div>
 
+            {/* Products Table */}
+            <div className="bg-white rounded-3xl border border-[#141413]/10 shadow-2xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-[#FAF8F5] border-b border-[#141413]/10 text-[10px] uppercase font-bold text-[#6A675F]">
+                      <th className="py-3 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={
+                            selectedProductIds.length === filteredProducts.length &&
+                            filteredProducts.length > 0
+                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedProductIds(filteredProducts.map((p) => p.id));
+                            } else {
+                              setSelectedProductIds([]);
+                            }
+                          }}
+                          className="w-4 h-4 rounded text-[#C86D51]"
+                        />
+                      </th>
+                      <th className="py-3 px-3">Товар / Фото</th>
+                      <th className="py-3 px-3">Бренд & Категория</th>
+                      <th className="py-3 px-3">Характеристики / Рулоны</th>
+                      <th className="py-3 px-3">Цена за м²</th>
+                      <th className="py-3 px-3 text-center">Наличие</th>
+                      <th className="py-3 px-3 text-right">Действия</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#141413]/8">
+                    {filteredProducts.map((p) => {
+                      const isSelected = selectedProductIds.includes(p.id);
+                      return (
+                        <tr
+                          key={p.id}
+                          className={`hover:bg-[#FAF8F5]/60 transition-colors ${
+                            isSelected ? "bg-[#FAF8F5]" : ""
+                          }`}
+                        >
+                          <td className="py-3 px-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedProductIds((prev) => [...prev, p.id]);
+                                } else {
+                                  setSelectedProductIds((prev) =>
+                                    prev.filter((id) => id !== p.id)
+                                  );
+                                }
+                              }}
+                              className="w-4 h-4 rounded text-[#C86D51]"
+                            />
+                          </td>
+
+                          <td className="py-3 px-3">
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={p.textureImage}
+                                alt={p.title}
+                                className="w-12 h-12 rounded-xl object-cover border border-[#141413]/10 shrink-0"
+                              />
+                              <div>
+                                <div className="font-bold text-[#141413] line-clamp-1">
+                                  {p.title}
+                                </div>
+                                <div className="font-mono text-[10px] text-[#6A675F]">
+                                  Арт. {p.sku}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3">
+                            <div className="font-bold text-[#141413]">{p.brand?.name}</div>
+                            <div className="text-[10px] text-[#6A675F]">{p.category?.name}</div>
+                          </td>
+
+                          <td className="py-3 px-3">
+                            <div className="text-[11px] text-[#141413]">
+                              {p.wearClass ? `${p.wearClass} класс` : ""}{" "}
+                              {p.thicknessMm ? `• ${p.thicknessMm} мм` : ""}
+                            </div>
+                            {p.rollWidths ? (
+                              <div className="text-[10px] font-bold text-blue-800">
+                                Рулоны: {p.rollWidths} м
+                              </div>
+                            ) : (
+                              <div className="text-[10px] text-[#6A675F]">
+                                {p.packSqm} м² в пачке
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-3 tabular-nums">
+                            <div className="font-black text-sm text-[#141413]">
+                              {formatPrice(p.pricePerSqm)}
+                            </div>
+                            {p.oldPricePerSqm && (
+                              <div className="text-[10px] text-[#6A675F] line-through">
+                                {formatPrice(p.oldPricePerSqm)}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                              В наличии
+                            </span>
+                          </td>
+
+                          <td className="py-3 px-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handlePrintPriceTags([p])}
+                                className="p-1.5 rounded-lg bg-[#FAF8F5] hover:bg-[#EFE9DD] text-[#141413] border border-[#141413]/10"
+                                title="Печать ценника"
+                              >
+                                <QrCode className="w-3.5 h-3.5 text-[#C86D51]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditProduct(p)}
+                                className="p-1.5 rounded-lg bg-[#FAF8F5] hover:bg-[#EFE9DD] text-[#141413] border border-[#141413]/10"
+                                title="Редактировать"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProduct(p.id, p.title)}
+                                className="p-1.5 rounded-lg bg-[#FAF8F5] hover:bg-red-50 text-red-600 border border-[#141413]/10"
+                                title="Удалить"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= TAB 4: VISUAL SITE EDITOR ================= */}
+        {activeTab === "visual-editor" && (
+          <VisualSiteEditor
+            initialSettings={siteSettings}
+            onSaveSettings={handleSaveSettings}
+          />
+        )}
+
+        {/* ================= TAB 5: PROMOTIONS CRUD ================= */}
+        {activeTab === "promos" && (
+          <PromotionsManager
+            promotions={promos}
+            onRefresh={loadAllData}
+          />
+        )}
+
+        {/* ================= TAB 6: NOTIFICATIONS HUB ================= */}
+        {activeTab === "notifications" && (
+          <NotificationsCenter
+            configs={configs}
+            logs={notifLogs}
+            onRefresh={loadAllData}
+          />
+        )}
+
+        {/* ================= TAB 7: SETTINGS & LEGAL ================= */}
+        {activeTab === "settings" && siteSettings && (
+          <div className="bg-white rounded-3xl p-6 border border-[#141413]/10 shadow-2xs space-y-6 text-xs">
             <div>
-              <label className="block text-xs font-bold text-[#141413] mb-1">
-                Изменение в процентах (%):
-              </label>
-              <input
-                type="number"
-                step={1}
-                value={bulkPercent}
-                onChange={(e) => setBulkPercent(Number(e.target.value))}
-                placeholder="+5 или -10"
-                className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 text-sm font-bold tabular-nums"
-              />
-              <span className="text-[10px] text-[#6A675F] mt-1 block">
-                Введите положительное число для повышения (+5%) или отрицательное для скидки (-10%).
-              </span>
+              <h2 className="text-lg font-black text-[#141413]">
+                Реквизиты салона и параметры магазина
+              </h2>
+              <p className="text-[11px] text-[#6A675F]">
+                Чебоксары, ТСК «Чувашгосснаб» • 152-ФЗ и контакты менеджеров
+              </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold text-[#141413] mb-1">
+                  Название бренда:
+                </label>
+                <input
+                  type="text"
+                  value={siteSettings.brandName}
+                  onChange={(e) =>
+                    setSiteSettings({ ...siteSettings, brandName: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#141413] mb-1">
+                  Основной телефон салона:
+                </label>
+                <input
+                  type="text"
+                  value={siteSettings.phonePrimary}
+                  onChange={(e) =>
+                    setSiteSettings({ ...siteSettings, phonePrimary: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#141413] mb-1">
+                  Телефон директора / менеджера:
+                </label>
+                <input
+                  type="text"
+                  value={siteSettings.phoneSecondary}
+                  onChange={(e) =>
+                    setSiteSettings({ ...siteSettings, phoneSecondary: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#141413] mb-1">
+                  Основной Email:
+                </label>
+                <input
+                  type="email"
+                  value={siteSettings.emailPrimary}
+                  onChange={(e) =>
+                    setSiteSettings({ ...siteSettings, emailPrimary: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-[#141413] mb-1">
+                  Фактический адрес шоурума:
+                </label>
+                <input
+                  type="text"
+                  value={siteSettings.addressFull}
+                  onChange={(e) =>
+                    setSiteSettings({ ...siteSettings, addressFull: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2">
               <button
                 type="button"
-                onClick={() => setIsBulkPriceModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-[#6A675F] hover:bg-black/5"
+                onClick={() => handleSaveSettings(siteSettings)}
+                className="py-3 px-5 rounded-2xl bg-[#C86D51] hover:bg-[#B4583D] text-white font-bold text-xs shadow-md"
               >
-                Отмена
+                Сохранить настройки салона
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* EXCEL IMPORT PREVIEW MODAL */}
+      {isExcelModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-[#141413]/10 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-4 bg-[#FAF8F5] border-b border-[#141413]/10 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+                <h3 className="font-black text-sm text-[#141413]">
+                  Синхронизация каталога через Excel (.xlsx)
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsExcelModalOpen(false)}
+                className="p-1.5 rounded-lg text-[#6A675F] hover:text-[#141413]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto text-xs">
+              <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#141413]/10 space-y-2">
+                <span className="font-bold text-[#141413] block">
+                  Инструкция по загрузке:
+                </span>
+                <p className="text-[#6A675F] leading-relaxed">
+                  Загрузите файл Excel (.xlsx) с колонками: SKU, Категория, Бренд, Название, Цена за м2, Класс, Толщина, Ширины рулонов и Фото. Существующие товары по SKU обновятся, новые — создадутся автоматически.
+                </p>
+                <a
+                  href="/api/admin/products/excel?template=true"
+                  className="inline-flex items-center gap-1.5 font-bold text-[#C86D51] hover:underline pt-1"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Скачать образец шаблона Excel (.xlsx)</span>
+                </a>
+              </div>
+
+              {/* Upload Input */}
+              <div className="border-2 border-dashed border-[#141413]/15 rounded-2xl p-6 text-center space-y-2 hover:border-[#C86D51]/50 transition-colors">
+                <FileSpreadsheet className="w-8 h-8 text-[#6A675F] mx-auto" />
+                <div className="font-bold text-[#141413]">
+                  {excelFile ? excelFile.name : "Выберите файл .xlsx для синхронизации"}
+                </div>
+                <input
+                  type="file"
+                  accept=".xlsx, .xls"
+                  onChange={handleExcelFileSelect}
+                  className="hidden"
+                  id="excel-file-input"
+                />
+                <label
+                  htmlFor="excel-file-input"
+                  className="inline-block py-2 px-4 rounded-xl bg-[#141413] text-white font-bold text-xs cursor-pointer hover:bg-[#C86D51] transition-colors"
+                >
+                  Выбрать файл на диске
+                </label>
+              </div>
+
+              {/* Preview Stats */}
+              {excelPreview && (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-2">
+                  <div className="font-black text-sm flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                    <span>Файл проверен! Найдено {excelPreview.totalRows} строк:</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="p-2 rounded-xl bg-white border border-emerald-150">
+                      Обновится существующих: <strong>{excelPreview.willUpdateCount}</strong>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white border border-emerald-150">
+                      Добавится новых: <strong>{excelPreview.willCreateCount}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-[#FAF8F5] border-t border-[#141413]/10 flex gap-2">
+              <button
+                type="button"
+                disabled={!excelPreview || isExcelUploading}
+                onClick={handleExcelExecuteUpload}
+                className="flex-1 py-3 px-4 rounded-xl bg-[#C86D51] hover:bg-[#B4583D] disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
+              >
+                <Save className="w-4 h-4" />
+                <span>
+                  {isExcelUploading ? "Загружаем в базу..." : "Применить изменения в базе"}
+                </span>
               </button>
               <button
-                type="button"
-                onClick={handleApplyBulkPrice}
-                className="px-5 py-2.5 rounded-xl bg-[#C86D51] hover:bg-[#B4583D] text-white font-bold text-xs shadow-md"
+                onClick={() => setIsExcelModalOpen(false)}
+                className="py-3 px-4 rounded-xl bg-white border border-[#141413]/15 font-bold text-xs"
               >
-                Применить переоценку
+                Отмена
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ================= PRODUCT EDIT / CREATE MODAL ================= */}
-      {isProductModalOpen && editingProduct !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-2xl bg-white rounded-3xl border border-[#141413]/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#141413]/8">
-              <h3 className="text-lg font-black text-[#141413]">
-                {editingProduct.id ? "Редактировать товар" : "Добавить новый товар"}
+      {/* BULK PRICE MODAL */}
+      {isBulkPriceModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white rounded-3xl p-6 border border-[#141413]/10 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-black text-sm text-[#141413]">
+                Пакетное изменение цен на каталог
               </h3>
               <button
-                onClick={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
-                className="p-2 rounded-xl hover:bg-[#FAF8F5] transition-colors"
+                onClick={() => setIsBulkPriceModalOpen(false)}
+                className="p-1 rounded text-[#6A675F]"
               >
-                <X className="w-5 h-5 text-[#141413]" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <form onSubmit={handleSaveProduct} className="overflow-y-auto flex-1 p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Название товара *</label>
+            <form onSubmit={handleBulkPriceSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-[#141413] mb-1">Бренд:</label>
+                <select
+                  value={bulkBrandId}
+                  onChange={(e) => setBulkBrandId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
+                >
+                  <option value="ALL">Все бренды</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#141413] mb-1">
+                  Процент изменения (%):
+                </label>
+                <input
+                  type="number"
+                  value={bulkPercent}
+                  onChange={(e) => setBulkPercent(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold text-sm tabular-nums"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#C86D51] text-white font-bold text-xs"
+              >
+                Применить изменение
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT / CREATE PRODUCT MODAL */}
+      {isProductModalOpen && editingProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-[#141413]/10 overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="p-4 bg-[#FAF8F5] border-b border-[#141413]/10 flex justify-between items-center">
+              <h3 className="font-black text-sm text-[#141413]">
+                {editingProduct.id ? "Редактирование товара" : "Новый товар"}
+              </h3>
+              <button
+                onClick={() => setIsProductModalOpen(false)}
+                className="p-1 rounded text-[#6A675F]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div>
+                <label className="block font-bold mb-1">Название:</label>
+                <input
+                  type="text"
+                  required
+                  value={editingProduct.title}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, title: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Артикул (SKU):</label>
                   <input
                     type="text"
                     required
-                    value={editingProduct.title || ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, title: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none"
-                    placeholder="Напр.: Quick-Step Eligna U896 Дуб светлый лакированный"
+                    value={editingProduct.sku}
+                    onChange={(e) =>
+                      setEditingProduct({ ...editingProduct, sku: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-mono"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Артикул (SKU) *</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingProduct.sku || ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, sku: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none"
-                    placeholder="Напр.: QS-ELI-U896"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Цена за м² (₽) *</label>
-                  <input
-                    type="number"
-                    required
-                    min={0}
-                    value={editingProduct.pricePerSqm || 0}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, pricePerSqm: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Старая цена за м² (₽)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={editingProduct.oldPricePerSqm ?? ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, oldPricePerSqm: e.target.value ? Number(e.target.value) : null })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none tabular-nums"
-                    placeholder="Оставьте пустым если нет скидки"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">м² в упаковке *</label>
-                  <input
-                    type="number"
-                    required
-                    min={0.01}
-                    step={0.01}
-                    value={editingProduct.packSqm || 1.98}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, packSqm: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Категория *</label>
+                  <label className="block font-bold mb-1">Категория:</label>
                   <select
-                    required
-                    value={editingProduct.categoryId || ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, categoryId: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none bg-white"
+                    value={editingProduct.categoryId}
+                    onChange={(e) =>
+                      setEditingProduct({ ...editingProduct, categoryId: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
                   >
-                    <option value="">— Выберите категорию —</option>
-                    {categories.map((c: any) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
                     ))}
                   </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Бренд *</label>
-                  <select
-                    required
-                    value={editingProduct.brandId || ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, brandId: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none bg-white"
-                  >
-                    <option value="">— Выберите бренд —</option>
-                    {brands.map((b: any) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Класс износостойкости</label>
-                  <select
-                    value={editingProduct.wearClass ?? ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, wearClass: e.target.value || null })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none bg-white"
-                  >
-                    <option value="">— Не указан —</option>
-                    <option value="32">32</option>
-                    <option value="33">33</option>
-                    <option value="34">34</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Толщина (мм)</label>
-                  <select
-                    value={editingProduct.thicknessMm ?? ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, thicknessMm: e.target.value ? Number(e.target.value) : null })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none bg-white"
-                  >
-                    <option value="">— Не указана —</option>
-                    <option value="8">8 мм</option>
-                    <option value="10">10 мм</option>
-                    <option value="12">12 мм</option>
-                    <option value="4">4 мм (SPC)</option>
-                    <option value="5">5 мм (SPC)</option>
-                    <option value="6">6 мм (SPC)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Рисунок / Декор</label>
-                  <select
-                    value={editingProduct.pattern ?? ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, pattern: e.target.value || null })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none bg-white"
-                  >
-                    <option value="">— Любой —</option>
-                    <option value="Классическая доска">Классическая доска</option>
-                    <option value="Английская ёлка">Английская ёлка</option>
-                    <option value="Мрамор / Камень">Мрамор / Камень</option>
-                    <option value="Бетон / Лофт">Бетон / Лофт</option>
-                    <option value="Ромб">Ромб</option>
-                  </select>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-[#141413] mb-1">URL фото текстуры *</label>
-                  <input
-                    type="url"
-                    required
-                    value={editingProduct.textureImage || ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, textureImage: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none"
-                    placeholder="https://images.unsplash.com/..."
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-[#141413] mb-1">URL фото в интерьере</label>
-                  <input
-                    type="url"
-                    value={editingProduct.interiorImage ?? ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, interiorImage: e.target.value || null })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none"
-                    placeholder="https://images.unsplash.com/..."
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Описание</label>
-                  <textarea
-                    rows={3}
-                    value={editingProduct.description ?? ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value || null })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none resize-none"
-                    placeholder="Краткое описание товара..."
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#141413] mb-1">Бейджи (через запятую)</label>
-                  <input
-                    type="text"
-                    value={editingProduct.badges ?? ""}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, badges: e.target.value || null })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#141413]/15 text-sm focus:border-[#C86D51] focus:outline-none"
-                    placeholder="Хит, Акция, Новинка"
-                  />
-                </div>
-
-                <div className="flex items-center gap-4 pt-4">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editingProduct.isEligibleForFreeInstall}
-                      onChange={(e) => setEditingProduct({ ...editingProduct, isEligibleForFreeInstall: e.target.checked })}
-                      className="w-4 h-4 rounded accent-[#C86D51]"
-                    />
-                    <span className="text-xs font-bold text-[#141413]">Укладка в подарок</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editingProduct.isInStock}
-                      onChange={(e) => setEditingProduct({ ...editingProduct, isInStock: e.target.checked })}
-                      className="w-4 h-4 rounded accent-[#1E5E45]"
-                    />
-                    <span className="text-xs font-bold text-[#141413]">В наличии</span>
-                  </label>
                 </div>
               </div>
 
-              {/* Modal Footer */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#141413]/8">
-                <button
-                  type="button"
-                  onClick={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
-                  className="px-5 py-2.5 rounded-xl border border-[#141413]/15 font-bold text-sm text-[#141413] hover:bg-[#FAF8F5] transition-colors"
-                >
-                  Отмена
-                </button>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Цена / м²:</label>
+                  <input
+                    type="number"
+                    required
+                    value={editingProduct.pricePerSqm}
+                    onChange={(e) =>
+                      setEditingProduct({
+                        ...editingProduct,
+                        pricePerSqm: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Старая цена:</label>
+                  <input
+                    type="number"
+                    value={editingProduct.oldPricePerSqm || ""}
+                    onChange={(e) =>
+                      setEditingProduct({
+                        ...editingProduct,
+                        oldPricePerSqm: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">м² в упаковке:</label>
+                  <input
+                    type="number"
+                    step={0.001}
+                    value={editingProduct.packSqm}
+                    onChange={(e) =>
+                      setEditingProduct({
+                        ...editingProduct,
+                        packSqm: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">
+                  Ширины рулонов (для линолеума через запятую):
+                </label>
+                <input
+                  type="text"
+                  placeholder="2.5, 3.0, 3.5, 4.0"
+                  value={editingProduct.rollWidths || ""}
+                  onChange={(e) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      rollWidths: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Класс:</label>
+                  <input
+                    type="text"
+                    value={editingProduct.wearClass || ""}
+                    onChange={(e) =>
+                      setEditingProduct({ ...editingProduct, wearClass: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Толщина (мм):</label>
+                  <input
+                    type="number"
+                    step={0.1}
+                    value={editingProduct.thicknessMm || ""}
+                    onChange={(e) =>
+                      setEditingProduct({
+                        ...editingProduct,
+                        thicknessMm: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#141413]/15"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Фото текстуры (URL):</label>
+                <input
+                  type="text"
+                  value={editingProduct.textureImage || ""}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, textureImage: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#141413]/15 font-mono text-[11px]"
+                />
+              </div>
+
+              <div className="pt-2">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#141413] hover:bg-[#C86D51] text-white font-bold text-sm shadow-md transition-colors"
+                  className="w-full py-3 rounded-xl bg-[#C86D51] hover:bg-[#B4583D] text-white font-bold text-xs"
                 >
-                  {editingProduct.id ? "Сохранить изменения" : "Создать товар"}
+                  Сохранить товар
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* SHOWROOM PRICE TAGS PRINT MODAL */}
+      <ShowroomPriceTagModal
+        products={priceTagProducts}
+        isOpen={isPriceTagModalOpen}
+        onClose={() => setIsPriceTagModalOpen(false)}
+      />
     </div>
   );
 }

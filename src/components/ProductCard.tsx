@@ -24,6 +24,9 @@ export default function ProductCard({ product, onOpenCalculator }: ProductCardPr
   const { items, addItem } = useCart();
 
   const isAlreadyInCart = items.some((i) => i.id === product.id);
+  const isLinoleum =
+    product.category?.slug === "linoleum" ||
+    (product.title && product.title.toLowerCase().includes("линолеум"));
 
   // Parse comma-separated badges
   const badgesList = product.badges
@@ -36,15 +39,21 @@ export default function ProductCard({ product, onOpenCalculator }: ProductCardPr
       <div className="relative aspect-[4/3] bg-[#FAF8F5] overflow-hidden">
         {/* Images with cross-fade */}
         <img
-          src={product.textureImage}
+          src={product.textureImage || "/images/products/quick-step-impressive-dub-naturalnyj-texture.jpg"}
           alt={`${product.title} текстура вблизи`}
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = "/images/products/quick-step-impressive-dub-naturalnyj-texture.jpg";
+          }}
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
             viewMode === "texture" ? "opacity-100 scale-100" : "opacity-0 scale-105"
           }`}
         />
         <img
-          src={product.interiorImage}
+          src={product.interiorImage || "/images/gallery/work_laminate_living.jpg"}
           alt={`${product.title} в интерьере`}
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = "/images/gallery/work_laminate_living.jpg";
+          }}
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
             viewMode === "interior" ? "opacity-100 scale-100" : "opacity-0 scale-105"
           }`}
@@ -52,10 +61,17 @@ export default function ProductCard({ product, onOpenCalculator }: ProductCardPr
 
         {/* Top Badges */}
         <div className="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap gap-1.5 pointer-events-none z-10">
-          {product.brand?.isOfficialPartner && (
+          {product.brand?.slug === "quick-step" && product.brand?.isOfficialPartner && (
             <span className="px-2 py-0.5 rounded-md bg-[#1E5E45] text-white text-[10px] font-bold tracking-wide shadow-xs flex items-center gap-1">
               <ShieldCheck className="w-3 h-3" />
               Quick-Step партнёр
+            </span>
+          )}
+
+          {product.brand?.slug === "royal" && (
+            <span className="px-2 py-0.5 rounded-md bg-[#141413] text-white text-[10px] font-bold tracking-wide shadow-xs flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3" />
+              Royal SPC
             </span>
           )}
 
@@ -63,6 +79,12 @@ export default function ProductCard({ product, onOpenCalculator }: ProductCardPr
             <span className="px-2 py-0.5 rounded-md bg-[#C86D51] text-white text-[10px] font-bold tracking-wide shadow-xs flex items-center gap-1">
               <Gift className="w-3 h-3" />
               Укладка в подарок
+            </span>
+          )}
+
+          {isLinoleum && (
+            <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-bold tracking-wide shadow-xs">
+              🚚 Доставка 500 ₽
             </span>
           )}
 
@@ -86,7 +108,7 @@ export default function ProductCard({ product, onOpenCalculator }: ProductCardPr
               }`}
               title="Показать текстуру плашки вблизи"
             >
-              Плашка
+              {product.category?.slug === "accessories" ? "Материал" : "Плашка"}
             </button>
             <button
               type="button"
@@ -159,17 +181,34 @@ export default function ProductCard({ product, onOpenCalculator }: ProductCardPr
             <div>
               <div className="text-lg sm:text-xl font-black text-[#141413] tabular-nums">
                 {formatPrice(product.pricePerSqm)}
-                <span className="text-xs font-normal text-[#6A675F] ml-1">/ м²</span>
+                {product.category?.slug === "accessories" && product.slug?.includes("plintus") ? (
+                  <span className="text-xs font-normal text-[#6A675F] ml-1">/ шт. (2.5 м)</span>
+                ) : (
+                  <span className="text-xs font-normal text-[#6A675F] ml-1">/ м²</span>
+                )}
               </div>
               {product.oldPricePerSqm && (
                 <div className="text-xs text-[#6A675F] line-through tabular-nums">
-                  {formatPrice(product.oldPricePerSqm)} / м²
+                  {formatPrice(product.oldPricePerSqm)}{" "}
+                  {product.category?.slug === "accessories" && product.slug?.includes("plintus")
+                    ? "/ шт."
+                    : "/ м²"}
                 </div>
               )}
             </div>
 
             <div className="text-[11px] text-[#6A675F] text-right">
-              {product.packSqm} м² в пачке
+              {isLinoleum ? (
+                <span className="text-blue-700 font-bold">
+                  Рулоны: {product.rollWidths || "2.5–4.0 м"}
+                </span>
+              ) : product.category?.slug === "accessories" ? (
+                product.slug?.includes("plintus")
+                  ? "Планка 2.5 м"
+                  : `${product.packSqm} м² в упаковке`
+              ) : (
+                `${product.packSqm} м² в пачке`
+              )}
             </div>
           </div>
 

@@ -17,6 +17,7 @@ export async function POST(req: NextRequest) {
       estimatedTotalCost,
       freeInstallationApplied,
       items = [],
+      roomsData,
       source = "CART",
       consentGiven,
     } = body;
@@ -82,11 +83,12 @@ export async function POST(req: NextRequest) {
         totalPacks: Number(totalPacks) || 1,
         estimatedTotalCost: Number(estimatedTotalCost) || 0,
         freeInstallationApplied: Boolean(freeInstallationApplied),
+        roomsData: roomsData ? (typeof roomsData === "string" ? roomsData : JSON.stringify(roomsData)) : null,
         status: "NEW",
         source,
         items: {
           create: items.map((it: any) => ({
-            productId: it.id || it.productId || null,
+            productId: it.productId || (typeof it.id === "string" && !it.id.includes("__") ? it.id : null),
             title: it.title || "Напольное покрытие",
             sku: it.sku || "N/A",
             pricePerSqm: Number(it.pricePerSqm) || 0,
@@ -94,6 +96,8 @@ export async function POST(req: NextRequest) {
             packsCount: Number(it.packsCount) || 1,
             totalSqm: Number(it.totalSqm) || 1,
             subtotal: Number(it.subtotal) || 0,
+            roomName: it.roomName || "Гостиная",
+            itemType: it.itemType || "FLOORING",
           })),
         },
       },

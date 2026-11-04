@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import Header from "./Header";
+import MobileCategoryPills from "./MobileCategoryPills";
+import MobileBottomNav from "./MobileBottomNav";
 import Hero from "./Hero";
 import CatalogSection from "./CatalogSection";
 import QuickStepShowcase from "./QuickStepShowcase";
@@ -43,12 +45,55 @@ export default function StorefrontClient({
   const [isMeasurementOpen, setIsMeasurementOpen] = useState(false);
   const [activeCalculatorProduct, setActiveCalculatorProduct] = useState<any | null>(null);
 
+  // External catalog filter state (from Mobile Category Pills or Bottom Nav)
+  const [catalogFilter, setCatalogFilter] = useState<{
+    category?: string;
+    pattern?: string;
+    onlyFreeInstall?: boolean;
+  }>({});
+
+  const [activeFilterState, setActiveFilterState] = useState<{
+    category: string;
+    pattern: string;
+    onlyFreeInstall: boolean;
+  }>({
+    category: "ALL",
+    pattern: "ALL",
+    onlyFreeInstall: false,
+  });
+
+  const handleSelectCategoryPill = useCallback(
+    (filter: { category?: string; pattern?: string; onlyFreeInstall?: boolean }) => {
+      setCatalogFilter({ ...filter });
+      const catalogEl = document.getElementById("catalog");
+      if (catalogEl) {
+        catalogEl.scrollIntoView({ behavior: "smooth" });
+      }
+    },
+    []
+  );
+
+  const handleFilterChange = useCallback(
+    (filter: { category: string; pattern: string; onlyFreeInstall: boolean }) => {
+      setActiveFilterState(filter);
+    },
+    []
+  );
+
   return (
     <CartProvider>
       <ToastProvider>
-        <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#141413]">
+        <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#141413] pb-24 md:pb-0">
           {/* Header */}
           <Header onOpenMeasurement={() => setIsMeasurementOpen(true)} />
+
+          {/* Mobile-Only Category Stories / Quick Filter Pills Bar */}
+          <MobileCategoryPills
+            activeCategory={activeFilterState.category}
+            activePattern={activeFilterState.pattern}
+            onlyFreeInstall={activeFilterState.onlyFreeInstall}
+            onSelectCategory={handleSelectCategoryPill}
+          />
 
           {/* Hero Section */}
           <Hero
@@ -62,6 +107,8 @@ export default function StorefrontClient({
             categories={categories}
             brands={brands}
             onOpenCalculator={(p) => setActiveCalculatorProduct(p)}
+            externalFilter={catalogFilter}
+            onFilterChange={handleFilterChange}
           />
 
           {/* Official Quick-Step Partnership & «Тихий дом» Underlayment Showcase */}
@@ -85,6 +132,13 @@ export default function StorefrontClient({
           {/* Legal Footer */}
           <Footer settings={settings} />
 
+          {/* Mobile-Only Fixed Native-App Bottom Navigation Bar */}
+          <MobileBottomNav
+            onOpenQuiz={() => setIsQuizOpen(true)}
+            onOpenMeasurement={() => setIsMeasurementOpen(true)}
+            onSelectCategory={handleSelectCategoryPill}
+          />
+
           {/* Interactive Modals & Slide-Over Drawer */}
           <SlideOverCart />
 
@@ -98,11 +152,13 @@ export default function StorefrontClient({
             onClose={() => setIsMeasurementOpen(false)}
           />
 
-          <ProductCalculatorModal
-            product={activeCalculatorProduct}
-            isOpen={Boolean(activeCalculatorProduct)}
-            onClose={() => setActiveCalculatorProduct(null)}
-          />
+          {activeCalculatorProduct && (
+            <ProductCalculatorModal
+              product={activeCalculatorProduct}
+              isOpen={Boolean(activeCalculatorProduct)}
+              onClose={() => setActiveCalculatorProduct(null)}
+            />
+          )}
 
           {/* 152-ФЗ Cookie Banner */}
           <CookieBanner />

@@ -19,8 +19,8 @@ export default function Footer({ settings }: FooterProps) {
           {/* Col 1: Brand & Status */}
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#C86D51] text-white flex items-center justify-center font-black text-sm">
-                ПП
+              <div className="w-9 h-9 rounded-xl bg-[#FAF8F5] p-1 flex items-center justify-center shadow-xs shrink-0">
+                <img src="/images/logo-icon.png" alt="ПроПол21" className="w-7 h-7 object-contain" />
               </div>
               <span className="font-extrabold text-lg text-white">
                 ПроПол<span className="text-[#C86D51]">21</span>

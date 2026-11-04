@@ -18,6 +18,12 @@ interface CatalogSectionProps {
   categories: any[];
   brands: any[];
   onOpenCalculator: (product: any) => void;
+  externalFilter?: {
+    category?: string;
+    pattern?: string;
+    onlyFreeInstall?: boolean;
+  };
+  onFilterChange?: (filter: { category: string; pattern: string; onlyFreeInstall: boolean }) => void;
 }
 
 export default function CatalogSection({
@@ -25,6 +31,8 @@ export default function CatalogSection({
   categories,
   brands,
   onOpenCalculator,
+  externalFilter,
+  onFilterChange,
 }: CatalogSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [selectedBrand, setSelectedBrand] = useState<string>("ALL");
@@ -33,6 +41,32 @@ export default function CatalogSection({
   const [onlyFreeInstall, setOnlyFreeInstall] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<"popular" | "price_asc" | "price_desc">("popular");
+
+  // Sync external filter changes
+  React.useEffect(() => {
+    if (externalFilter) {
+      if (externalFilter.category !== undefined) {
+        setSelectedCategory(externalFilter.category);
+      }
+      if (externalFilter.pattern !== undefined) {
+        setSelectedPattern(externalFilter.pattern);
+      }
+      if (externalFilter.onlyFreeInstall !== undefined) {
+        setOnlyFreeInstall(externalFilter.onlyFreeInstall);
+      }
+    }
+  }, [externalFilter]);
+
+  // Notify parent of filter changes if callback provided
+  React.useEffect(() => {
+    if (onFilterChange) {
+      onFilterChange({
+        category: selectedCategory,
+        pattern: selectedPattern,
+        onlyFreeInstall,
+      });
+    }
+  }, [selectedCategory, selectedPattern, onlyFreeInstall, onFilterChange]);
 
   // Filtered & sorted products
   const filteredProducts = useMemo(() => {
@@ -71,6 +105,10 @@ export default function CatalogSection({
       .sort((a, b) => {
         if (sortBy === "price_asc") return a.pricePerSqm - b.pricePerSqm;
         if (sortBy === "price_desc") return b.pricePerSqm - a.pricePerSqm;
+        // Natural display hierarchy: Laminate (1) -> Quartz-Vinyl SPC (2) -> Linoleum (3) -> Accessories (4)
+        const catA = a.category?.orderIndex ?? 99;
+        const catB = b.category?.orderIndex ?? 99;
+        if (catA !== catB) return catA - catB;
         return (b.viewsCount || 0) - (a.viewsCount || 0);
       });
   }, [

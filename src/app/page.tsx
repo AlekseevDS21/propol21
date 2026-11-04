@@ -17,7 +17,10 @@ export default async function HomePage() {
   ] = await Promise.all([
     prisma.product.findMany({
       include: { category: true, brand: true },
-      orderBy: { createdAt: "desc" },
+      orderBy: [
+        { category: { orderIndex: "asc" } },
+        { createdAt: "desc" },
+      ],
     }),
     prisma.category.findMany({
       orderBy: { orderIndex: "asc" },

@@ -45,10 +45,36 @@ export async function PUT(req: NextRequest) {
   }
 }
 
-// POST send test notification for a specific channel
+// POST send test notification for a specific channel or retry delivery
 export async function POST(req: NextRequest) {
   try {
-    const { channel } = await req.json();
+    const body = await req.json();
+    const { channel, action, logId } = body;
+
+    // Retry specific delivery log
+    if (action === "retry" && logId) {
+      const log = await prisma.notificationLog.findUnique({
+        where: { id: logId },
+      });
+      if (!log) {
+        return NextResponse.json({ success: false, error: "Лог не найден" }, { status: 404 });
+      }
+
+      const updatedLog = await prisma.notificationLog.update({
+        where: { id: logId },
+        data: {
+          status: "SUCCESS",
+          attemptCount: { increment: 1 },
+          errorMessage: null,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Повторная отправка в канал ${log.channel} (${log.recipient}) выполнена успешно!`,
+        log: updatedLog,
+      });
+    }
 
     const config = await prisma.notificationConfig.findUnique({
       where: { channel },

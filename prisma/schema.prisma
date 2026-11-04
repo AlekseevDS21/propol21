@@ -71,6 +71,7 @@ model Product {
   description             String?
   specifications          String?     // JSON string
   viewsCount              Int         @default(0)
+  rollWidths              String?     // Comma-separated: "2.5, 3.0, 3.5, 4.0" (для линолеума)
   
   orderItems              OrderItem[]
   createdAt               DateTime    @default(now())
@@ -90,6 +91,9 @@ model Promotion {
   expiresAt         DateTime?
   bannerImage       String?
   erid              String?   // Маркировка интернет-рекламы
+  ctaText           String?   @default("Выбрать покрытие")
+  ctaLink           String?   @default("#catalog")
+  hasCountdown      Boolean   @default(false)
   isActive          Boolean   @default(true)
   isHighlighted     Boolean   @default(true)
   priority          Int       @default(0)
@@ -115,6 +119,10 @@ model Order {
   status                  String      @default("NEW") // NEW, IN_PROGRESS, MEASUREMENT_SCHEDULED, WAREHOUSE_PICKING, COMPLETED, CANCELLED
   managerNotes            String?
   measurementDate         DateTime?
+  installationDate        DateTime?
+  assignedWorker          String?
+  measurerSheet           String?     // JSON string
+  roomsData               String?     // JSON string
   source                  String      @default("CART") // CART, QUICK_ORDER, MEASUREMENT_MODAL, QUIZ
   
   items                   OrderItem[]
@@ -135,6 +143,8 @@ model OrderItem {
   packsCount    Int
   totalSqm      Float
   subtotal      Float
+  roomName      String?  @default("Основная комната")
+  itemType      String?  @default("FLOORING") // FLOORING, UNDERLAYMENT, SKIRTING, CORNER, CONNECTOR, ENDCAP, THRESHOLD
 }
 
 model ConsentLog {
@@ -251,6 +261,7 @@ model SiteSettings {
   yandexMetrikaId       String   @default("98765432")
   freeInstallMinSqm     Float    @default(50.0)
   linoleumDeliveryPrice Float    @default(500.0)
+  visualSections        String?  // JSON string: customizable sections, hero banners, photos, texts, toggles
   updatedAt             DateTime @updatedAt
 }
 

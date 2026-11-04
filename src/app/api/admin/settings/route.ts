@@ -43,10 +43,22 @@ export async function PUT(req: NextRequest) {
         factualAddress: data.factualAddress,
         freeInstallMinSqm: Number(data.freeInstallMinSqm),
         linoleumDeliveryPrice: Number(data.linoleumDeliveryPrice),
+        ...(data.visualSections !== undefined && {
+          visualSections:
+            typeof data.visualSections === "string"
+              ? data.visualSections
+              : JSON.stringify(data.visualSections),
+        }),
       },
       create: {
         id: "default",
         ...data,
+        ...(data.visualSections !== undefined && {
+          visualSections:
+            typeof data.visualSections === "string"
+              ? data.visualSections
+              : JSON.stringify(data.visualSections),
+        }),
       },
     });
 
