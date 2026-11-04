@@ -2,7 +2,7 @@ import React from "react";
 import { prisma } from "@/lib/prisma";
 import StorefrontClient from "@/components/StorefrontClient";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "auto";
 
 export default async function HomePage() {
   const [

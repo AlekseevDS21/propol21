@@ -170,6 +170,10 @@ npx prisma generate   # Генерация Prisma Client
 
 ## 6. Recent Changes Log (История изменений)
 
+- **2026-11-04 (Поддержка автономного GitHub Pages деплоя и обход блокировок vercel.app в РФ):**
+  1. Создан автоматический скрипт статической компиляции [`scripts/build-pages.js`](file:///Users/andrew/PycharmProjects/propol21/scripts/build-pages.js) с генерацией `out/` для GitHub Pages (`basePath: /propol21`, `unoptimized: true`, создание `.nojekyll` и `404.html`).
+  2. Добавлен GitHub Actions пайплайн [`.github/workflows/deploy-pages.yml`](file:///Users/andrew/PycharmProjects/propol21/.github/workflows/deploy-pages.yml) для мгновенной сборки и публикации сайта на `https://alekseevds21.github.io/propol21/` без блокировок провайдерами РФ.
+  3. В [`next.config.ts`](file:///Users/andrew/PycharmProjects/propol21/next.config.ts) добавлена гибкая конфигурация, одновременно поддерживающая как Vercel Serverless, так и статический экспорт GitHub Pages через `EXPORT_STATIC`.
 - **2026-11-04 (Адаптация SQLite для Vercel Serverless и устранение Error 14):**
   1. В [`src/lib/prisma.ts`](file:///Users/andrew/PycharmProjects/propol21/src/lib/prisma.ts) реализована автоинициализация базы данных: в среде Vercel (`process.env.VERCEL`) файл `prisma/dev.db` безопасно копируется в доступный для записи каталог `/tmp/dev.db`.
   2. В [`next.config.ts`](file:///Users/andrew/PycharmProjects/propol21/next.config.ts) добавлена директива `outputFileTracingIncludes` для гарантированного включения файла `dev.db` в серверлес-бандлы Next.js.
