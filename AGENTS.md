@@ -170,6 +170,11 @@ npx prisma generate   # Генерация Prisma Client
 
 ## 6. Recent Changes Log (История изменений)
 
+- **2026-11-04 (Настройка Vercel и подключение MCP по playbook):**
+  1. Установлен Vercel CLI (v65.11.0) и выполнена аутентификация пользователя `alekseevds21`.
+  2. Установлены 9 официальных навыков Vercel (`deploy-to-vercel`, `vercel-composition-patterns`, `vercel-optimize`, `vercel-react-best-practices`, `vercel-cli-with-tokens` и др.).
+  3. Настроена общая конечная точка Vercel MCP (`https://mcp.vercel.com`) в `settings.json` и `mcp_config.json`.
+  4. Проект успешно связан с Vercel (`alekseevds21s-projects/propol21`), текущий статус продакшн-деплоя — ● Ready (`https://propol21.vercel.app`).
 - **2026-11-04 (Синхронизация с GitHub репозиторием и подготовка деплоя):**
   1. Подключен удаленный репозиторий `origin` (`https://github.com/AlekseevDS21/propol21.git`).
   2. Добавлен файл `.env.example` с шаблоном переменных окружения (`DATABASE_URL`).
