@@ -170,6 +170,11 @@ npx prisma generate   # Генерация Prisma Client
 
 ## 6. Recent Changes Log (История изменений)
 
+- **2026-11-04 (Адаптация SQLite для Vercel Serverless и устранение Error 14):**
+  1. В [`src/lib/prisma.ts`](file:///Users/andrew/PycharmProjects/propol21/src/lib/prisma.ts) реализована автоинициализация базы данных: в среде Vercel (`process.env.VERCEL`) файл `prisma/dev.db` безопасно копируется в доступный для записи каталог `/tmp/dev.db`.
+  2. В [`next.config.ts`](file:///Users/andrew/PycharmProjects/propol21/next.config.ts) добавлена директива `outputFileTracingIncludes` для гарантированного включения файла `dev.db` в серверлес-бандлы Next.js.
+  3. В `package.json` билд-скрипт дополнен вызовом `prisma generate && next build` для сборки бинарных движков под целевой рантайм.
+  4. Проект успешно протестирован и пересобран без предупреждений.
 - **2026-11-04 (Настройка Vercel и подключение MCP по playbook):**
   1. Установлен Vercel CLI (v65.11.0) и выполнена аутентификация пользователя `alekseevds21`.
   2. Установлены 9 официальных навыков Vercel (`deploy-to-vercel`, `vercel-composition-patterns`, `vercel-optimize`, `vercel-react-best-practices`, `vercel-cli-with-tokens` и др.).
